@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tiger Trail: vision prototype</title>
+<meta name="claude:search" content="A 3D vision prototype for a tiger board game. Players draw colour cards and move along a bright trail of round spaces through a lush 3D world with mangroves, rainforest, tall grassland and snowy forest. Animated striped tigers walk in each habitat and a climate card shows the weather of each place. Like a children's card-and-move board game in 3D.">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<canvas id="c" aria-label="3D world"></canvas>
+<header>
+  <h1>Tiger Trail <small>vision prototype</small></h1>
+  <p>Drag to look around. Scroll to zoom.</p>
+</header>
+<aside id="zone" data-z="mangrove">
+  <div class="tag">Climate card</div>
+  <h2 id="zname"></h2>
+  <div class="where" id="zwhere"></div>
+  <dl>
+    <dt>Climate</dt><dd id="zclimate"></dd>
+    <dt>Temperature</dt><dd id="ztemp"></dd>
+    <dt>Rain</dt><dd id="zrain"></dd>
+    <dt>Tiger</dt><dd id="ztiger"></dd>
+  </dl>
+  <p id="zlife"></p>
+</aside>
+<footer>
+  <div id="card" hidden><div class="sw"></div><div class="sw two"></div><span id="cardname"></span></div>
+  <div class="ctl">
+    <div id="turn">Your turn</div>
+    <div id="who">Draw a card: move to the next space of that colour.</div>
+    <div class="btns"><button id="draw" type="button">Draw a card (Space)</button><button id="tour" type="button">Fly the trail</button></div>
+  </div>
+</footer>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module" src="main.js"></script>
+</body></html>
