@@ -1,0 +1,17 @@
+.git
+.github
+.claude
+.assetsignore
+wrangler.jsonc
+AGENTS.md
+CLAUDE.md
+README.md
+node_modules
+.wrangler
+.gitignore
+docs
+scripts
+tests
+qa
+PLATFORM.md
+LICENSE

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tiger Trail</title>
+<meta name="description" content="Tiger Trail: a small browser game.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="js/platform/page.css">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<main>
+<header>
+<h1 id="title">Tiger Trail</h1>
+<button id="bMenu" type="button" aria-expanded="false">Menu</button>
+<nav class="btns" id="scenes" aria-label="Choose a game"></nav>
+<div class="btns">
+<label class="sel">Style <select id="bStyle" aria-label="Art style"></select></label>
+<button id="bPack" type="button">Pack</button>
+<button id="bSound" type="button">Sound</button>
+<button id="bRestart" type="button">Restart</button>
+<a class="btn" id="bGuides" href="guides/">Guide</a>
+</div>
+</header>
+<div class="frame">
+<canvas id="c" width="1920" height="1080" aria-label="Game"></canvas>
+</div>
+<div class="touch">
+<div class="pad" data-pad aria-label="Move left or right"><span>◀</span><span>▶</span></div>
+<div class="acts"><div data-hold="TB" aria-label="Button B">B</div><div data-hold="TA" aria-label="Button A">A</div></div>
+</div>
+<div class="hint">Turn your phone sideways for a bigger view.</div>
+<p id="help">Loading the game. If this text stays, the game could not start: try a newer browser.</p>
+</main>
+<script type="module" src="js/main.js"></script>
+</body></html>

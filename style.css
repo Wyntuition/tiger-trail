@@ -1,0 +1,3 @@
+/* This game's colours. Layout lives in js/platform/page.css; change only variables here
+   (and add rules for things only this game has). */
+:root{--bg:#10243a;--title:#ffd23f;--btn:#ffd23f;--on:#ff6b4a}

@@ -1,0 +1,34 @@
+{
+ "title": "Tiger Trail: player guide",
+ "intro": "How to play Tiger Trail. Pick a game to see its rules, controls and parts.",
+ "shared": {
+  "name": "Parts that all games share",
+  "text": "Every game here has the same menu, art styles and packs.",
+  "sections": [
+   { "name": "Settings", "items": [
+     { "name": "Style", "text": "Cartoon, HD low-fi or Pixel. Menu or T key. Looks only, the rules stay the same." },
+     { "name": "Pack", "text": "Colours and words. Pack button or P key." },
+     { "name": "Restart", "text": "Starts the current game again. R key." }
+   ] }
+  ]
+ },
+ "modes": [
+  {
+   "id": "play",
+   "name": "Hop",
+   "genre": "One-button side scroller",
+   "key": "1",
+   "shots": [],
+   "what": "The hero runs right by itself. You only jump. Get to the flag with at least one heart left.",
+   "goal": { "win": "Reach the flag.", "lose": "Hit three rocks." },
+   "controls": { "desktop": "Space or Up jumps.", "phone": "Tap anywhere to jump." },
+   "sections": [
+    { "name": "Obstacles", "items": [ { "name": "Rocks", "text": "Jump over them. Each hit takes one heart." } ] },
+    { "name": "Pickups", "items": [ { "name": "Coins", "text": "10 points each. Hearts left at the flag give 50 points each." } ] },
+    { "name": "Screen (HUD)", "items": [ { "name": "Top left", "text": "Score and the distance bar." }, { "name": "Top right", "text": "Hearts." } ] }
+   ],
+   "tips": ["Jump a little before the rock, not on top of it."],
+   "recipe": ["Auto-scroll", "One-button jump with gravity", "Seeded rocks and coins", "Hearts, score, win and lose cards"]
+  }
+ ]
+}

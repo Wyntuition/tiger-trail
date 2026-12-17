@@ -1,0 +1,9 @@
+{
+  "name": "game-qa",
+  "private": true,
+  "description": "QA run for the game. Not part of the site. Install: npm i && npx playwright install chromium",
+  "type": "module",
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}
