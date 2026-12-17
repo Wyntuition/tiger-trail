@@ -128,7 +128,7 @@ export function frame(cam, opts = {}) {
           // screen winding: counter-clockwise in world = clockwise on a y-down screen
           let a = 0;
           for (let i = 0, n = sp.length; i < n; i += 2) { const j = (i + 2) % n; a += sp[i] * sp[j + 1] - sp[j] * sp[i + 1]; }
-          if (a <= 0) continue;
+          if (a >= 0) continue;
         }
         const d = zs / pts.length;
         const k = Math.max(0, Math.min(1, (d - fogNear) / (fogFar - fogNear)));
