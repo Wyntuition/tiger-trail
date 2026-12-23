@@ -9,10 +9,10 @@
 <canvas id="c" aria-label="3D world"></canvas>
 <header>
   <h1>Tiger Trail <small>vision prototype</small></h1>
-  <p>Drag to look around. Scroll to zoom.</p>
+  <p id="help">Drag to look around. Scroll or pinch to zoom.</p>
 </header>
 <aside id="zone" data-z="mangrove">
-  <div class="tag">Climate card</div>
+  <div class="tag">Climate card <span class="more">tap for more</span></div>
   <h2 id="zname"></h2>
   <div class="where" id="zwhere"></div>
   <dl>
@@ -23,12 +23,14 @@
   </dl>
   <p id="zlife"></p>
 </aside>
+<div id="toast" hidden></div>
+<div id="stick" aria-label="Walk stick"><div></div></div>
 <footer>
   <div id="card" hidden><div class="sw"></div><div class="sw two"></div><span id="cardname"></span></div>
   <div class="ctl">
     <div id="turn">Your turn</div>
-    <div id="who">Draw a card: move to the next space of that colour.</div>
-    <div class="btns"><button id="draw" type="button">Draw a card (Space)</button><button id="tour" type="button">Fly the trail</button></div>
+    <div id="who">You are the tiger. Draw a card to walk to the next space of that colour, or walk the tiger anywhere.</div>
+    <div class="btns"><button id="draw" type="button">Draw a card</button><button id="walk" type="button">Walk the tiger</button><button id="tour" type="button">Fly</button></div>
   </div>
 </footer>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>

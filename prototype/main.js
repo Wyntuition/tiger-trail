@@ -129,7 +129,7 @@ function scatter(count, zone, test = () => true) {
   let tries = 0;
   while (out.length < count && tries++ < count * 40) {
     const x = -120 + zone * 60 + R() * 60, z = -60 + R() * 120, h = height(x, z);
-    if (Math.abs(z - pathZ(x)) < 6.5 || !test(h, x, z)) continue;
+    if (Math.abs(z - pathZ(x)) < 9 || !test(h, x, z)) continue;
     out.push([x, h, z]);
   }
   return out;
@@ -235,7 +235,7 @@ const tiles = [];
   const beam = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.7, 0.7), new THREE.MeshPhysicalMaterial({ color: '#ff8a1e', clearcoat: 1 })); beam.position.set(end.x, 6.6, end.z); beam.castShadow = true; scene.add(beam);
 }
 
-/* ---------- player pieces ---------- */
+/* ---------- player pieces: you are a tiger; the rivals are glossy pieces ---------- */
 function piece(css) {
   const g = new THREE.Group(), m = new THREE.MeshPhysicalMaterial({ color: css, roughness: 0.2, clearcoat: 1 });
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.25, 24), m); base.position.y = 0.12;
@@ -244,24 +244,39 @@ function piece(css) {
   for (const p of [base, body, head]) { p.castShadow = true; g.add(p); }
   return g;
 }
+const TILE_Y = 0.98;
 const players = [
-  { name: 'You', css: '#ff3355', tile: 0 }, { name: 'Asha', css: '#2f86f5', tile: 0 }, { name: 'Kofi', css: '#f2f2f2', tile: 0 },
-].map((p, i) => { const m = piece(p.css); scene.add(m); return { ...p, mesh: m, off: i }; });
-function placePiece(p, x, z, y = 0.98) { const a = p.off * 2.1; p.mesh.position.set(x + Math.cos(a) * 0.75, y, z + Math.sin(a) * 0.75); }
-players.forEach((p) => placePiece(p, tiles[0].x, tiles[0].z));
+  { name: 'You', css: '#ff3355', tiger: true }, { name: 'Asha', css: '#2f86f5' }, { name: 'Kofi', css: '#f2f2f2' },
+].map((p, i) => {
+  const mesh = p.tiger ? makeTiger('bengal', 11) : piece(p.css);
+  if (p.tiger) mesh.scale.setScalar(0.62);
+  scene.add(mesh);
+  return { ...p, mesh, off: i, tile: 0, walkT: 0 };
+});
+const me = players[0];
+const spot = (p, k) => { const a = p.off * 2.1, r = p.tiger ? 0 : 0.9; return [tiles[k].x + Math.cos(a) * r, tiles[k].z + Math.sin(a) * r]; };
+function placePiece(p, x, z, y = TILE_Y) { p.mesh.position.set(x, y, z); }
+players.forEach((p) => { const [x, z] = spot(p, 0); placePiece(p, x, z); });
+me.mesh.rotation.y = 0;
 
-/* ---------- tigers ---------- */
+/* ---------- wild tigers, each in its own habitat, close to the trail ---------- */
 const tigers = [
-  { t: makeTiger('bengal', 3), cx: -95, r: 7, speed: 0.05, zone: 0 },
-  { t: makeTiger('sumatran', 5), cx: -60, r: 8, speed: 0.045, zone: 1 },
-  { t: makeTiger('bengal', 7), cx: -5, r: 9, speed: 0.04, zone: 2 },
-  { t: makeTiger('amur', 9), cx: 80, r: 8, speed: 0.04, zone: 3 },
+  { t: makeTiger('bengal', 3), cx: -96, r: 4.5, speed: 0.06, zone: 0 },
+  { t: makeTiger('sumatran', 5), cx: -62, r: 5, speed: 0.05, zone: 1 },
+  { t: makeTiger('bengal', 7), cx: -8, r: 5, speed: 0.05, zone: 2 },
+  { t: makeTiger('amur', 9), cx: 78, r: 5, speed: 0.05, zone: 3 },
 ];
-tigers.forEach((T, i) => { T.cz = pathZ(T.cx) + (i % 2 ? -11 : 11); scene.add(T.t); });
+tigers.forEach((T, i) => { T.cz = pathZ(T.cx) + (i % 2 ? -8.5 : 8.5); scene.add(T.t); });
+const MEET = [
+  'A Bengal tiger in the Sundarbans. These tigers swim well and cross tidal rivers.',
+  'A Sumatran tiger: the smallest living tiger, with close, dark stripes.',
+  'A Bengal tiger in tall grass. Its stripes hide it in the grass.',
+  'An Amur tiger: paler, with long, thick winter fur.',
+];
 
 /* ---------- UI ---------- */
 const $ = (id) => document.getElementById(id);
-let mode = 'tour', tourT = 0, current = -1, moving = null, turn = 0, lastCard = null;
+let mode = 'play', tourT = 0, current = -1, moving = null, turn = 0, aiWait = 0, met = -1, toastT = 0;
 function showZone(i) {
   if (i === current) return;
   current = i;
@@ -271,22 +286,57 @@ function showZone(i) {
   $('ztemp').textContent = Z.temp; $('zrain').textContent = Z.rain; $('zlife').textContent = Z.life;
   $('zone').dataset.z = Z.id;
 }
+function toast(text) { $('toast').textContent = text; $('toast').hidden = false; toastT = 4.5; }
 function nextTileOfColor(from, c) { for (let k = from + 1; k < tiles.length; k++) if (tiles[k].color === c) return k; return tiles.length - 1; }
-$('draw').onclick = () => {
+function drawCard() {
   if (moving) return;
-  mode = 'play';
-  const p = players[turn], c = Math.floor(R() * 5), dbl = R() < 0.25;
+  const p = players[turn];
+  // walking away from the trail: go back to your space first, then play the card
+  if (p.tiger && (mode === 'walk' || home)) { if (mode === 'walk') setMode('play'); pending = true; return; }
+  const c = Math.floor(R() * 5), dbl = R() < 0.25;
   let to = nextTileOfColor(p.tile, c); if (dbl) to = nextTileOfColor(to, c);
-  lastCard = { c, dbl };
   $('card').style.setProperty('--c', COLORS[c].css);
   $('card').dataset.dbl = dbl ? '1' : '0';
   $('cardname').textContent = (dbl ? 'Double ' : '') + COLORS[c].name;
   $('card').hidden = false;
-  $('who').textContent = `${p.name}: move to the next ${dbl ? 'two ' : ''}${COLORS[c].name.toLowerCase()} space${dbl ? 's' : ''}`;
+  $('who').textContent = `${p.name}: walk to the next ${dbl ? 'two ' : ''}${COLORS[c].name.toLowerCase()} space${dbl ? 's' : ''}`;
   moving = { p, from: p.tile, to, t: 0 };
-};
-$('tour').onclick = () => { mode = 'tour'; };
-addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); $('draw').click(); } });
+}
+// walk mode: you steer your tiger anywhere; it walks back to its space for the next card
+let home = null, pending = false;
+function setMode(m) {
+  if (m === 'play' && mode === 'walk') home = true;
+  mode = m;
+  document.body.dataset.mode = m;
+  $('walk').textContent = m === 'walk' ? 'Back to the trail' : 'Walk the tiger';
+  $('help').textContent = m === 'walk' ? (matchMedia('(pointer:coarse)').matches ? 'Use the stick to walk. Drag the world to look around.' : 'WASD or arrow keys walk. Drag to look around.') : 'Drag to look around. Scroll or pinch to zoom.';
+}
+$('draw').onclick = () => { if (turn === 0) drawCard(); };
+$('walk').onclick = () => setMode(mode === 'walk' ? 'play' : 'walk');
+$('tour').onclick = () => setMode(mode === 'tour' ? 'play' : 'tour');
+$('zone').onclick = () => $('zone').classList.toggle('open');
+const keys = {};
+addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (e.code === 'Space') { e.preventDefault(); $('draw').click(); }
+  if (/^(Arrow|Key[WASD])/.test(e.code) && mode !== 'walk' && !moving) setMode('walk');
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+// touch stick
+const stick = { x: 0, y: 0, id: null };
+{
+  const el = $('stick'), knob = el.firstElementChild;
+  const set = (e) => {
+    const r = el.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), m = r.width / 2;
+    const l = Math.min(1, Math.hypot(dx, dy) / m), a = Math.atan2(dy, dx);
+    stick.x = Math.cos(a) * l; stick.y = Math.sin(a) * l;
+    knob.style.transform = `translate(${stick.x * m * 0.6}px,${stick.y * m * 0.6}px)`;
+  };
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); stick.id = e.pointerId; el.setPointerCapture(e.pointerId); set(e); });
+  el.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) set(e); });
+  const end = () => { stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
 
 /* ---------- loop ---------- */
 function resize() {
@@ -295,43 +345,91 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const clock = new THREE.Clock();
-camera.position.set(-120, 18, 30); controls.target.set(-100, 1, 0);
+camera.position.set(tiles[0].x - 9, 9, tiles[0].z + 6); controls.target.set(tiles[0].x, 1, tiles[0].z);
 const Q = new URLSearchParams(location.search);
-if (Q.get('look')) { mode = 'look'; const [i] = Q.get('look').split(',').map(Number); window.__lookAt = i; }
-const tv = new THREE.Vector3();
-function frame() {
-  const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
+if (Q.get('look')) { mode = 'look'; window.__lookAt = +Q.get('look'); }
+setMode(mode);
+const tv = new THREE.Vector3(), fwd = new THREE.Vector3(), side = new THREE.Vector3(), lastTarget = new THREE.Vector3().copy(controls.target);
+const turnTo = (obj, yaw, k) => { let d = yaw - obj.rotation.y; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; obj.rotation.y += d * k; };
+// a tiger walks toward (x, z); returns true when it gets there
+function walkTo(p, x, z, dt, speed = 5) {
+  const P = p.mesh.position, dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz);
+  if (d < 0.05) return true;
+  const s = Math.min(d, speed * dt);
+  P.x += dx / d * s; P.z += dz / d * s;
+  turnTo(p.mesh, Math.atan2(-dz, dx), 0.2);
+  p.walkT += dt;
+  return false;
+}
+function groundY(x, z, onTrail) { if (onTrail) return TILE_Y; const h = height(x, z); return h < 0.05 ? -0.45 : h; }
+const onTrailAt = (x, z) => Math.abs(z - pathZ(x)) < 2.2;
+window.__step = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) tick(dt); renderer.render(scene, camera); };
+function tick(dt) {
+  const t = (window.__t = (window.__t || 0) + dt);
   wind.value = t;
-  // water waves
   for (let i = 0; i < wpos.count; i++) { const x = wbase[i * 3], z = wbase[i * 3 + 2]; wpos.setY(i, Math.sin(x * 0.4 + t * 1.2) * 0.05 + Math.cos(z * 0.5 + t) * 0.05); }
   wpos.needsUpdate = true; waterGeo.computeVertexNormals();
-  // snow falls
   const sp = flakes.attributes.position;
   for (let i = 0; i < sp.count; i++) { let y = sp.getY(i) - dt * 1.6; if (y < 0) y += 30; sp.setY(i, y); sp.setX(i, sp.getX(i) + Math.sin(t + i) * dt * 0.3); }
   sp.needsUpdate = true;
-  // tigers walk their loops
-  for (const T of tigers) {
+  // wild tigers walk their loops
+  tigers.forEach((T, i) => {
     const a = t * T.speed * 2 + T.cx;
     const x = T.cx + Math.cos(a) * T.r, z = T.cz + Math.sin(a) * T.r * 0.6;
     const h = height(x, z), swim = h < 0.05;
     T.t.position.set(x, swim ? -0.75 : h, z);
     T.t.rotation.y = Math.atan2(-(Math.cos(a) * 0.6), -Math.sin(a)) + Math.PI;
     T.t.userData.update(t, swim ? 0.6 : 1);
+    // meet a wild tiger when your tiger walks near it
+    if (i !== met && me.mesh.position.distanceTo(T.t.position) < 6) { met = i; toast(MEET[i]); }
+  });
+  if (toastT > 0 && (toastT -= dt) <= 0) $('toast').hidden = true;
+
+  // your tiger: free walking
+  let walking = false;
+  if (mode === 'walk' && !moving) {
+    let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
+    let iz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + stick.y;
+    const l = Math.hypot(ix, iz);
+    if (l > 0.12) {
+      camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); side.crossVectors(fwd, camera.up).normalize();
+      const k = Math.min(1, l), mx = (side.x * ix - fwd.x * iz) / l * k, mz = (side.z * ix - fwd.z * iz) / l * k;
+      const P = me.mesh.position, nx = Math.max(-118, Math.min(118, P.x + mx * 7 * dt)), nz = Math.max(-58, Math.min(58, P.z + mz * 7 * dt));
+      if (height(nx, nz) < 9) { P.x = nx; P.z = nz; }
+      turnTo(me.mesh, Math.atan2(-mz, mx), 0.18);
+      me.walkT += dt * k; walking = true;
+    }
   }
-  // a piece hops along the trail
+  // back to the trail space after walking
+  if (home && !moving) {
+    const [x, z] = spot(me, me.tile);
+    if (walkTo(me, x, z, dt, 9)) { home = null; if (pending) { pending = false; drawCard(); } } else walking = true;
+  }
+  // a card moves a piece along the trail: your tiger walks, the others hop
   if (moving) {
-    moving.t += dt * 3.2;
+    const p = moving.p;
+    moving.t += dt * (p.tiger ? 1.6 : 3.2);
     const k = Math.floor(moving.t), from = moving.from + k;
     if (from >= moving.to) {
-      moving.p.tile = moving.to; placePiece(moving.p, tiles[moving.to].x, tiles[moving.to].z);
+      p.tile = moving.to; const [x, z] = spot(p, moving.to); placePiece(p, x, z);
       const sp2 = tiles[moving.to].special;
-      $('who').textContent = sp2 === 'tiger' ? `${moving.p.name} landed on a tiger space: a ${ZONES[zoneAt(tiles[moving.to].x)].tiger} card!` : sp2 === 'end' ? `${moving.p.name} reached the sanctuary!` : $('who').textContent;
-      moving = null; turn = (turn + 1) % players.length;
-      $('turn').textContent = `${players[turn].name}'s turn`;
+      if (sp2 === 'tiger') toast(`${p.name} landed on a tiger space: a ${ZONES[zoneAt(tiles[moving.to].x)].tiger} card!`);
+      if (sp2 === 'end') toast(`${p.name} reached the tiger sanctuary!`);
+      moving = null; turn = (turn + 1) % players.length; aiWait = 1.1;
+      $('turn').textContent = turn === 0 ? 'Your turn' : `${players[turn].name}'s turn`;
+      $('draw').disabled = turn !== 0;
     } else {
-      const f = moving.t - k, A = tiles[from], B = tiles[from + 1];
-      placePiece(moving.p, A.x + (B.x - A.x) * f, A.z + (B.z - A.z) * f, 0.98 + Math.sin(f * Math.PI) * 1.2);
+      const f = moving.t - k, [ax, az] = spot(p, from), [bx, bz] = spot(p, from + 1);
+      const x = ax + (bx - ax) * f, z = az + (bz - az) * f;
+      placePiece(p, x, z, p.tiger ? TILE_Y : TILE_Y + Math.sin(f * Math.PI) * 1.2);
+      if (p.tiger) { turnTo(p.mesh, Math.atan2(-(bz - az), bx - ax), 0.25); p.walkT += dt; walking = true; }
     }
+  } else if (turn !== 0 && (aiWait -= dt) <= 0) drawCard();
+  // your tiger's legs, and its height on land, on the trail or swimming
+  {
+    const P = me.mesh.position, trail = onTrailAt(P.x, P.z) && (moving || !home && mode !== 'walk' || Math.abs(P.z - pathZ(P.x)) < 1.6);
+    P.y += (groundY(P.x, P.z, trail) - P.y) * 0.3;
+    me.mesh.userData.update(me.walkT, walking ? 1 : 0.0001);
   }
   // camera
   if (mode === 'look') {
@@ -339,22 +437,28 @@ function frame() {
     controls.target.copy(T).add(new THREE.Vector3(0, 1, 0));
     camera.position.copy(T).add(new THREE.Vector3(3.2, 2.2, 4.2));
   } else if (mode === 'tour') {
-    tourT += dt * 2.4;
-    const x = -105 + ((tourT) % 215);
+    tourT += dt * 4;
+    const x = -105 + (tourT % 215);
     tv.set(x, 1.5, pathZ(x));
     controls.target.lerp(tv, 0.05);
-    camera.position.lerp(tv.clone().add(new THREE.Vector3(-14, 11, 16)), 0.03);
+    camera.position.lerp(tv.clone().add(new THREE.Vector3(-10, 18, 18)), 0.03);
   } else {
-    const focus = players[moving ? moving.p.off : turn].mesh.position;
-    controls.target.lerp(focus, 0.06);
+    const focus = moving ? moving.p.mesh.position : me.mesh.position;
+    tv.copy(focus); tv.y += 1;
+    // move the camera with the target, so the view follows like a chase camera
+    const d = tv.clone().sub(controls.target).multiplyScalar(0.08);
+    controls.target.add(d); camera.position.add(d);
+    const dist = camera.position.distanceTo(controls.target);
+    if (dist > 30) camera.position.lerp(controls.target, 0.02);
   }
   controls.update();
-  showZone(zoneAt(controls.target.x));
-  // the sun and its shadows follow the view
+  showZone(zoneAt(mode === 'walk' ? me.mesh.position.x : controls.target.x));
   light.position.copy(controls.target).addScaledVector(sun, 120); light.target.position.copy(controls.target);
-  // denser cold air in the snow, warm haze in the tropics
-  scene.fog.color.set(zoneAt(controls.target.x) === 3 ? '#c8d6e2' : zoneAt(controls.target.x) === 0 ? '#9fb8ac' : '#a9c4c0');
-  renderer.render(scene, camera);
+  scene.fog.color.set(current === 3 ? '#c8d6e2' : current === 0 ? '#9fb8ac' : '#a9c4c0');
+}
+let stopped = Q.has('still');
+function frame() {
+  if (!stopped) { tick(Math.min(0.05, clock.getDelta())); renderer.render(scene, camera); }
   requestAnimationFrame(frame);
 }
 showZone(0);
