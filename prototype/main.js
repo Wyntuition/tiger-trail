@@ -350,20 +350,70 @@ const Q = new URLSearchParams(location.search);
 if (Q.get('look')) { mode = 'look'; window.__lookAt = +Q.get('look'); }
 setMode(mode);
 const tv = new THREE.Vector3(), fwd = new THREE.Vector3(), side = new THREE.Vector3(), lastTarget = new THREE.Vector3().copy(controls.target);
-const turnTo = (obj, yaw, k) => { let d = yaw - obj.rotation.y; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; obj.rotation.y += d * k; };
-// a tiger walks toward (x, z); returns true when it gets there
-function walkTo(p, x, z, dt, speed = 5) {
-  const P = p.mesh.position, dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz);
-  if (d < 0.05) return true;
-  const s = Math.min(d, speed * dt);
-  P.x += dx / d * s; P.z += dz / d * s;
-  turnTo(p.mesh, Math.atan2(-dz, dx), 0.2);
-  p.walkT += dt;
-  return false;
+const wrapA = (x) => { while (x > Math.PI) x -= Math.PI * 2; while (x < -Math.PI) x += Math.PI * 2; return x; };
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt); // frame-rate independent smoothing
+
+/* ---------- locomotion: one controller for every tiger ----------
+   A tiger turns at a limited rate, slows down for sharp turns, speeds up and slows down
+   smoothly, and only moves forward (never sideways). Its legs are driven by the distance it
+   really moves, so the feet stay planted. */
+const WALK = 1.05, TROT = 1.8; // world units a second (your tiger is 0.62 size)
+function mover(mesh, heading = 0) { return { mesh, heading, speed: 0, turn: 0, y: mesh.position.y, pitch: 0, swim: false }; }
+function drive(m, dt, wantHeading, wantSpeed, opts = {}) {
+  const err = wrapA(wantHeading - m.heading);
+  const maxTurn = opts.maxTurn || 1.8;
+  const wantTurn = Math.max(-maxTurn, Math.min(maxTurn, err * 2.6));
+  m.turn += (wantTurn - m.turn) * ease(5, dt);
+  m.heading = wrapA(m.heading + m.turn * dt);
+  // sharp turn: slow down and turn on the spot, like a big cat
+  const align = Math.max(0, Math.cos(Math.min(Math.PI, Math.abs(err) * 1.3)));
+  const target = wantSpeed * (0.15 + 0.85 * align) * (m.swim ? 0.55 : 1);
+  m.speed += (target - m.speed) * ease(target > m.speed ? 1.8 : 3.2, dt);
+  if (m.speed < 0.003) m.speed = 0;
+  const P = m.mesh.position, fx = Math.cos(m.heading), fz = -Math.sin(m.heading);
+  const nx = Math.max(-118, Math.min(118, P.x + fx * m.speed * dt)), nz = Math.max(-58, Math.min(58, P.z + fz * m.speed * dt));
+  if (height(nx, nz) < 9 || opts.trail) { P.x = nx; P.z = nz; } else m.speed *= 0.5;
+  m.mesh.rotation.y = m.heading;
+  // ground: on the trail spaces, on land following the slope, or swimming
+  let gy, pitch = 0;
+  if (opts.trail) { gy = TILE_Y; m.swim = false; }
+  else {
+    const h = height(P.x, P.z);
+    m.swim = h < 0.05;
+    if (m.swim) gy = -0.5;
+    else { gy = h; pitch = Math.atan2(height(P.x + fx, P.z + fz) - height(P.x - fx, P.z - fz), 2); }
+  }
+  m.y += (gy - m.y) * ease(8, dt);
+  P.y = m.y;
+  m.mesh.userData.update(dt, m.speed, m.turn, m.swim, Math.max(-0.4, Math.min(0.4, pitch)));
 }
-function groundY(x, z, onTrail) { if (onTrail) return TILE_Y; const h = height(x, z); return h < 0.05 ? -0.45 : h; }
+// steer toward a point: arrive gently at the last one; returns true when stopped there
+function seek(m, dt, x, z, speed, last, opts) {
+  const P = m.mesh.position, dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz);
+  const want = last ? Math.min(speed, d * 1.4) : speed;
+  drive(m, dt, d > 0.05 ? Math.atan2(-dz, dx) : m.heading, d > 0.05 ? want : 0, opts);
+  return last && d < 0.12;
+}
+const myMove = mover(me.mesh, 0);
+function arrive(p) {
+  p.tile = moving.to;
+  if (!p.tiger) { const [x, z] = spot(p, moving.to); placePiece(p, x, z); }
+  const sp2 = tiles[moving.to].special;
+  if (sp2 === 'tiger') toast(`${p.name} landed on a tiger space: a ${ZONES[zoneAt(tiles[moving.to].x)].tiger} card!`);
+  if (sp2 === 'end') toast(`${p.name} reached the tiger sanctuary!`);
+  moving = null; turn = (turn + 1) % players.length; aiWait = 1.1;
+  $('turn').textContent = turn === 0 ? 'Your turn' : `${players[turn].name}'s turn`;
+  $('draw').disabled = turn !== 0;
+}
 const onTrailAt = (x, z) => Math.abs(z - pathZ(x)) < 2.2;
 window.__step = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) tick(dt); renderer.render(scene, camera); };
+
+// wild tigers: each walks a loop by following a point ahead of it, and stops now and then to look around
+tigers.forEach((T, i) => {
+  T.a = i; T.pause = 6 + i * 3; T.rest = 0;
+  T.m = mover(T.t, 0);
+  T.t.position.set(T.cx + T.r, height(T.cx + T.r, T.cz), T.cz); T.m.y = T.t.position.y;
+});
 function tick(dt) {
   const t = (window.__t = (window.__t || 0) + dt);
   wind.value = t;
@@ -372,65 +422,54 @@ function tick(dt) {
   const sp = flakes.attributes.position;
   for (let i = 0; i < sp.count; i++) { let y = sp.getY(i) - dt * 1.6; if (y < 0) y += 30; sp.setY(i, y); sp.setX(i, sp.getX(i) + Math.sin(t + i) * dt * 0.3); }
   sp.needsUpdate = true;
-  // wild tigers walk their loops
   tigers.forEach((T, i) => {
-    const a = t * T.speed * 2 + T.cx;
-    const x = T.cx + Math.cos(a) * T.r, z = T.cz + Math.sin(a) * T.r * 0.6;
-    const h = height(x, z), swim = h < 0.05;
-    T.t.position.set(x, swim ? -0.75 : h, z);
-    T.t.rotation.y = Math.atan2(-(Math.cos(a) * 0.6), -Math.sin(a)) + Math.PI;
-    T.t.userData.update(t, swim ? 0.6 : 1);
+    const P = T.t.position, cx = T.cx + Math.cos(T.a) * T.r, cz = T.cz + Math.sin(T.a) * T.r * 0.6;
+    if (Math.hypot(cx - P.x, cz - P.z) < 1.8) T.a += dt * 0.25; // move the point on when the tiger is close
+    if ((T.pause -= dt) <= 0) { T.rest = 2.5 + (i % 3); T.pause = 10 + i * 2.3; }
+    if (T.rest > 0) { T.rest -= dt; drive(T.m, dt, T.m.heading, 0); }
+    else seek(T.m, dt, cx, cz, 1.25, false, { maxTurn: 0.7 });
     // meet a wild tiger when your tiger walks near it
-    if (i !== met && me.mesh.position.distanceTo(T.t.position) < 6) { met = i; toast(MEET[i]); }
+    if (i !== met && me.mesh.position.distanceTo(P) < 6) { met = i; toast(MEET[i]); }
   });
   if (toastT > 0 && (toastT -= dt) <= 0) $('toast').hidden = true;
 
-  // your tiger: free walking
-  let walking = false;
-  if (mode === 'walk' && !moving) {
-    let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
-    let iz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + stick.y;
+  // your tiger
+  if (moving && moving.p.tiger) {
+    // walk the trail from space to space, and stop gently on the last one
+    const k = moving.k ?? (moving.k = moving.from + 1);
+    const [x, z] = spot(me, k), last = k >= moving.to;
+    if (seek(myMove, dt, x, z, TROT, last, { trail: true }) || (!last && Math.hypot(x - me.mesh.position.x, z - me.mesh.position.z) < 0.9)) {
+      if (last) arrive(me); else moving.k = k + 1;
+    }
+  } else if (home) {
+    const [x, z] = spot(me, me.tile);
+    if (seek(myMove, dt, x, z, TROT, true, { trail: onTrailAt(me.mesh.position.x, me.mesh.position.z) && Math.hypot(x - me.mesh.position.x, z - me.mesh.position.z) < 3 })) {
+      home = null; if (pending) { pending = false; drawCard(); }
+    }
+  } else if (mode === 'walk') {
+    const ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
+    const iz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + stick.y;
     const l = Math.hypot(ix, iz);
+    const onTrail = onTrailAt(me.mesh.position.x, me.mesh.position.z) && Math.abs(me.mesh.position.z - pathZ(me.mesh.position.x)) < 1.6;
     if (l > 0.12) {
       camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); side.crossVectors(fwd, camera.up).normalize();
-      const k = Math.min(1, l), mx = (side.x * ix - fwd.x * iz) / l * k, mz = (side.z * ix - fwd.z * iz) / l * k;
-      const P = me.mesh.position, nx = Math.max(-118, Math.min(118, P.x + mx * 7 * dt)), nz = Math.max(-58, Math.min(58, P.z + mz * 7 * dt));
-      if (height(nx, nz) < 9) { P.x = nx; P.z = nz; }
-      turnTo(me.mesh, Math.atan2(-mz, mx), 0.18);
-      me.walkT += dt * k; walking = true;
-    }
-  }
-  // back to the trail space after walking
-  if (home && !moving) {
-    const [x, z] = spot(me, me.tile);
-    if (walkTo(me, x, z, dt, 9)) { home = null; if (pending) { pending = false; drawCard(); } } else walking = true;
-  }
-  // a card moves a piece along the trail: your tiger walks, the others hop
-  if (moving) {
+      const mx = side.x * ix - fwd.x * iz, mz = side.z * ix - fwd.z * iz;
+      drive(myMove, dt, Math.atan2(-mz, mx), (keys.ShiftLeft ? TROT : WALK) * Math.min(1, l), { trail: onTrail });
+    } else drive(myMove, dt, myMove.heading, 0, { trail: onTrail });
+  } else drive(myMove, dt, myMove.heading, 0, { trail: true });
+
+  // the rivals' pieces hop from space to space
+  if (moving && !moving.p.tiger) {
     const p = moving.p;
-    moving.t += dt * (p.tiger ? 1.6 : 3.2);
+    moving.t += dt * 3.2;
     const k = Math.floor(moving.t), from = moving.from + k;
-    if (from >= moving.to) {
-      p.tile = moving.to; const [x, z] = spot(p, moving.to); placePiece(p, x, z);
-      const sp2 = tiles[moving.to].special;
-      if (sp2 === 'tiger') toast(`${p.name} landed on a tiger space: a ${ZONES[zoneAt(tiles[moving.to].x)].tiger} card!`);
-      if (sp2 === 'end') toast(`${p.name} reached the tiger sanctuary!`);
-      moving = null; turn = (turn + 1) % players.length; aiWait = 1.1;
-      $('turn').textContent = turn === 0 ? 'Your turn' : `${players[turn].name}'s turn`;
-      $('draw').disabled = turn !== 0;
-    } else {
+    if (from >= moving.to) arrive(p);
+    else {
       const f = moving.t - k, [ax, az] = spot(p, from), [bx, bz] = spot(p, from + 1);
-      const x = ax + (bx - ax) * f, z = az + (bz - az) * f;
-      placePiece(p, x, z, p.tiger ? TILE_Y : TILE_Y + Math.sin(f * Math.PI) * 1.2);
-      if (p.tiger) { turnTo(p.mesh, Math.atan2(-(bz - az), bx - ax), 0.25); p.walkT += dt; walking = true; }
+      placePiece(p, ax + (bx - ax) * f, az + (bz - az) * f, TILE_Y + Math.sin(f * Math.PI) * 1.2);
     }
-  } else if (turn !== 0 && (aiWait -= dt) <= 0) drawCard();
-  // your tiger's legs, and its height on land, on the trail or swimming
-  {
-    const P = me.mesh.position, trail = onTrailAt(P.x, P.z) && (moving || !home && mode !== 'walk' || Math.abs(P.z - pathZ(P.x)) < 1.6);
-    P.y += (groundY(P.x, P.z, trail) - P.y) * 0.3;
-    me.mesh.userData.update(me.walkT, walking ? 1 : 0.0001);
-  }
+  } else if (!moving && !home && turn !== 0 && (aiWait -= dt) <= 0) drawCard();
+
   // camera
   if (mode === 'look') {
     const T = tigers[window.__lookAt].t.position;
@@ -446,10 +485,10 @@ function tick(dt) {
     const focus = moving ? moving.p.mesh.position : me.mesh.position;
     tv.copy(focus); tv.y += 1;
     // move the camera with the target, so the view follows like a chase camera
-    const d = tv.clone().sub(controls.target).multiplyScalar(0.08);
+    const d = tv.clone().sub(controls.target).multiplyScalar(ease(4, dt));
     controls.target.add(d); camera.position.add(d);
     const dist = camera.position.distanceTo(controls.target);
-    if (dist > 30) camera.position.lerp(controls.target, 0.02);
+    if (dist > 30) camera.position.lerp(controls.target, ease(1, dt));
   }
   controls.update();
   showZone(zoneAt(mode === 'walk' ? me.mesh.position.x : controls.target.x));
@@ -464,3 +503,4 @@ function frame() {
 showZone(0);
 requestAnimationFrame(frame);
 window.__ready = true;
+window.__me = me.mesh; window.__myMove = myMove; window.__drive = drive; window.__camera = camera; window.__render = () => renderer.render(scene, camera); window.__pathZ = pathZ; window.__height = height;

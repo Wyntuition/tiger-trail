@@ -11,6 +11,7 @@ export const COATS = {
 };
 
 // body texture: u goes around the body (0.25 = belly, 0.75 = spine), v goes along it
+const OFFSET = +(new URLSearchParams(location.search).get('uoff') ?? -0.25);
 function bodyTexture(c, seed) {
   const W = 1024, H = 1024, cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
@@ -48,7 +49,7 @@ function bodyTexture(c, seed) {
   }
   // the same stripes wrap around at u = 0 / 1
   const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; t.offset.x = OFFSET;
   return t;
 }
 
@@ -161,39 +162,100 @@ export function makeTiger(kind = 'bengal', seed = 3) {
     }
   }
 
-  // legs: hip pivot, upper leg, lower leg, paw
+  // legs: hip pivot, upper leg, knee, lower leg, paw. The feet are placed by a gait and the
+  // joints are solved for each foot (two-bone IK), so a foot on the ground never slides.
+  const L1 = 0.58, L2 = 0.38, PAW = 0.075, HIP_Y = 1.0; // L2 ends at the paw's centre
+  // walk (lateral sequence): left hind, left front, right hind, right front, a quarter cycle apart
+  const GAIT = { fl: 0.25, fr: 0.75, hl: 0.0, hr: 0.5 };
+  // trot: diagonal pairs move together
+  const TROT = { fl: 0.0, hr: 0.0, fr: 0.5, hl: 0.5 };
   const legs = [];
   for (const [x, z, front] of [[0.7, 0.24, 1], [0.7, -0.24, 1], [-0.72, 0.24, 0], [-0.72, -0.24, 0]]) {
-    const hip = new THREE.Group(); hip.position.set(x, 1.0, z * thick); root.add(hip);
+    const hip = new THREE.Group(); hip.position.set(x, HIP_Y, z * thick); root.add(hip);
     const up = shadow(new THREE.Mesh(new THREE.CapsuleGeometry(front ? 0.14 : 0.17, 0.42, 6, 12), fur));
     up.position.y = -0.3; hip.add(up);
-    const knee = new THREE.Group(); knee.position.y = -0.58; hip.add(knee);
+    const knee = new THREE.Group(); knee.position.y = -L1; hip.add(knee);
     const low = shadow(new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.32, 6, 12), plain));
     low.position.y = -0.18; knee.add(low);
     const paw = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), plain));
-    paw.scale.set(1.2, 0.5, 0.85); paw.position.set(0.05, -0.38, 0); knee.add(paw);
-    legs.push({ hip, knee, phase: (front ? 0 : Math.PI) + (z > 0 ? Math.PI / 2 : -Math.PI / 2) * (front ? 1 : -1) });
+    paw.scale.set(1.2, 0.5, 0.85); paw.position.set(0, -L2, 0); knee.add(paw);
+    const key = (front ? 'f' : 'h') + (z > 0 ? 'l' : 'r');
+    legs.push({ hip, knee, paw, front, off: GAIT[key], trotOff: TROT[key] });
   }
 
-  // tail: a tube with ring stripes and a black tip
-  const tailCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(-1.05, 1.2, 0), new THREE.Vector3(-1.5, 1.0, 0), new THREE.Vector3(-1.85, 0.6, 0.1), new THREE.Vector3(-2.05, 0.45, 0.3)]);
+  // tail: a tube with ring stripes and a black tip, on a pivot at the base so it can swing
+  const tailPivot = new THREE.Group(); tailPivot.position.set(-1.05, 1.2, 0); root.add(tailPivot);
+  const tailCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(-0.45, -0.2, 0), new THREE.Vector3(-0.8, -0.6, 0.05), new THREE.Vector3(-1.0, -0.78, 0.2)]);
   const tailMat = new THREE.MeshStandardMaterial({ map: tailTexture(c), roughness: 0.9 });
   const tail = shadow(new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 24, 0.09, 8), tailMat));
-  root.add(tail);
+  tailPivot.add(tail);
 
-  tiger.userData.update = (t, speed = 1) => {
-    // walk cycle
-    const w = t * 4.2 * speed;
+  // two-bone IK in the leg's plane (x forward, y up), from the hip to a foot target
+  function solve(L, fx, fy) {
+    const d = Math.min(L1 + L2 - 0.001, Math.max(Math.abs(L1 - L2) + 0.001, Math.hypot(fx, fy)));
+    const aim = Math.atan2(fx, -fy); // 0 = straight down, + = forward
+    const a = Math.acos((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d));
+    const b = Math.acos((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2));
+    // front legs: the elbow points back; hind legs: the knee points forward
+    const s = L.front ? -1 : 1;
+    L.hip.rotation.z = aim + s * a;
+    L.knee.rotation.z = -s * (Math.PI - b);
+    L.paw.rotation.z = -(L.hip.rotation.z + L.knee.rotation.z); // keep the paw flat on the ground
+  }
+
+  // motion state: phase from distance walked, smoothed amplitude, springs for tail and head
+  const inv = new THREE.Matrix4(), tv = new THREE.Vector3();
+  const st = { phase: 0, amp: 0, trot: 0, tailYaw: 0, tailVel: 0, lean: 0, t: 0 };
+  // dt in seconds; speed in world units a second; turn: turning rate (rad/s, + = left); swim: in water; pitch: slope (rad)
+  tiger.userData.update = (dt, speed = 0, turn = 0, swim = false, pitch = 0) => {
+    st.t += dt;
+    const sc = tiger.scale.x, v = speed / sc; // speed in the model's own units
+    // gait: a walk when slow, a trot (diagonal pairs) when faster, blended in between.
+    // The stride must stay short enough for the legs to reach, so faster means more steps.
+    const k = Math.min(1, Math.max(0, (v - 1.8) / 0.8)), tk = k * k * (3 - 2 * k);
+    st.trot += (tk - st.trot) * (1 - Math.exp(-dt * 3));
+    const cycle = (1 - st.trot) * Math.min(1.3, 0.95 + 0.12 * v) + st.trot * Math.min(1.5, 1.2 + 0.08 * v);
+    st.phase = (st.phase + (v * dt) / cycle) % 1;
+    // amplitude eases in and out, so starting and stopping is smooth
+    const want = Math.min(1, v / 0.5);
+    st.amp += (want - st.amp) * (1 - Math.exp(-dt * 6));
+    const duty = (swim ? 0.5 : 0.62) * (1 - st.trot) + 0.45 * st.trot;
+    const stride = duty * cycle * st.amp, lift = (swim ? 0.1 : 0.15 + 0.05 * st.trot) * st.amp;
+    root.rotation.z += (pitch - root.rotation.z) * (1 - Math.exp(-dt * 5)); // follow the slope
+    // body: two small dips a cycle, a little roll from side to side, lean into turns
+    const bob = -0.025 * st.amp * Math.cos(st.phase * Math.PI * 4);
+    root.position.y = -0.12 + bob;
+    st.lean += (Math.max(-0.18, Math.min(0.18, -turn * v * 0.05)) - st.lean) * (1 - Math.exp(-dt * 4));
+    root.rotation.x = st.lean + 0.02 * st.amp * Math.sin(st.phase * Math.PI * 2);
+    // feet: placed on the ground in the tiger's own frame, then solved in the (moving) hip frame,
+    // so the bob, sway and slope of the body never drag a planted foot
+    root.updateMatrix();
+    inv.copy(root.matrix).invert();
+    const slope = Math.tan(root.rotation.z);
     for (const L of legs) {
-      const a = Math.sin(w + L.phase);
-      L.hip.rotation.z = a * 0.42 * speed;
-      L.knee.rotation.z = Math.max(0, -Math.cos(w + L.phase)) * -0.6 * speed;
+      const p = (st.phase + L.off * (1 - st.trot) + L.trotOff * st.trot) % 1;
+      let fx, fy;
+      if (p < duty) { fx = stride / 2 - (p / duty) * stride; fy = 0; } // stance: the foot moves back at ground speed
+      else {
+        const q = (p - duty) / (1 - duty), e = (1 - Math.cos(Math.PI * q)) / 2; // swing: lift and reach forward
+        fx = -stride / 2 + stride * e; fy = lift * Math.sin(Math.PI * q);
+      }
+      const bx = L.hip.position.x + fx + (L.front ? 0.04 : -0.02);
+      tv.set(bx, bx * slope + PAW + fy - (swim ? 0.25 : 0), L.hip.position.z).applyMatrix4(inv);
+      solve(L, tv.x - L.hip.position.x, tv.y - L.hip.position.y);
     }
-    root.position.y = Math.abs(Math.sin(w)) * 0.04 * speed;
-    head.rotation.z = Math.sin(w * 0.5) * 0.05;
-    head.rotation.y = Math.sin(t * 0.4) * 0.25;
-    tail.rotation.x = Math.sin(t * 1.3) * 0.25;
+    // head stays steady: it moves against the bob, and looks a little into the turn
+    head.position.y = 1.38 - bob * 0.8;
+    head.rotation.z = -root.rotation.z * 0.6 + (swim ? 0.25 : 0);
+    head.rotation.y += (Math.max(-0.5, Math.min(0.5, turn * 0.35)) + 0.15 * Math.sin(st.t * 0.3) * (1 - st.amp) - head.rotation.y) * (1 - Math.exp(-dt * 3));
+    // tail: a damped spring that swings out when the tiger turns, and sways with the steps
+    const target = turn * 0.45 + 0.12 * st.amp * Math.sin(st.phase * Math.PI * 2 + 1.2) + 0.08 * Math.sin(st.t * 0.9) * (1 - st.amp);
+    st.tailVel += ((target - st.tailYaw) * 30 - st.tailVel * 7) * dt;
+    st.tailYaw += st.tailVel * dt;
+    tailPivot.rotation.y = st.tailYaw;
+    tailPivot.rotation.z = swim ? 0.35 : 0.05 * Math.sin(st.t * 1.1);
   };
+  tiger.userData.legs = legs; tiger.userData.st = st;
   tiger.scale.setScalar(kind === 'sumatran' ? 0.85 : kind === 'amur' ? 1.08 : 1);
   return tiger;
 }
