@@ -1,38 +1,54 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tiger Trail: vision prototype</title>
-<meta name="claude:search" content="A 3D vision prototype for a tiger board game. Players draw colour cards and move along a bright trail of round spaces through a lush 3D world with mangroves, rainforest, tall grassland and snowy forest. Animated striped tigers walk in each habitat and a climate card shows the weather of each place. Like a children's card-and-move board game in 3D.">
+<meta name="claude:search" content="Tiger Trail, a 3D tiger board game prototype. You are a tiger on a trail through four real climates: mangroves, rainforest, tall grassland and snowy forest. Each round, play one of two colour cards or leave the trail and track a sign of tiger life. The weather decides which is better. Answer climate questions, race two other tigers home, and fill a climate journal.">
 <link rel="stylesheet" href="style.css">
-</head><body>
-<canvas id="c" aria-label="3D world"></canvas>
-<header>
-  <h1>Tiger Trail <small>vision prototype</small></h1>
-  <p id="help">Drag to look around. Scroll or pinch to zoom.</p>
-</header>
-<aside id="zone" data-z="mangrove">
-  <div class="tag">Climate card <span class="more">tap for more</span></div>
-  <h2 id="zname"></h2>
-  <div class="where" id="zwhere"></div>
-  <dl>
-    <dt>Climate</dt><dd id="zclimate"></dd>
-    <dt>Temperature</dt><dd id="ztemp"></dd>
-    <dt>Rain</dt><dd id="zrain"></dd>
-    <dt>Tiger</dt><dd id="ztiger"></dd>
-  </dl>
-  <p id="zlife"></p>
-</aside>
-<div id="toast" hidden></div>
-<div id="stick" aria-label="Walk stick"><div></div></div>
-<footer>
-  <div id="card" hidden><div class="sw"></div><div class="sw two"></div><span id="cardname"></span></div>
-  <div class="ctl">
-    <div id="turn">Your turn</div>
-    <div id="who">You are the tiger. Draw a card to walk to the next space of that colour, or walk the tiger anywhere.</div>
-    <div class="btns"><button id="draw" type="button">Draw a card</button><button id="walk" type="button">Walk the tiger</button><button id="tour" type="button">Fly</button></div>
+</head><body data-phase="title">
+<canvas id="c" aria-label="3D world with tigers"></canvas>
+<div id="tags" aria-hidden="true"></div>
+
+<header id="top">
+  <div id="scores"></div>
+  <div class="tools">
+    <button id="book" type="button">Journal</button>
+    <button id="mute" type="button" aria-pressed="false">Sound on</button>
   </div>
+</header>
+<button id="weather" type="button">
+  <span id="wname"></span><span id="wrule"></span><span id="wnext"></span>
+</button>
+<div id="place" aria-live="polite"><b></b><span></span></div>
+<div id="toast" role="status" hidden></div>
+<div id="stick" aria-label="Walk stick"><div></div></div>
+
+<footer id="hud">
+  <p id="say" aria-live="polite"></p>
+  <div id="hand">
+    <button class="card" data-i="0" type="button"></button>
+    <button class="card" data-i="1" type="button"></button>
+    <button class="card trackcard" id="track" type="button"></button>
+  </div>
+  <div id="walkbar"><button id="auto" type="button">Follow the scent for me</button><button id="back" type="button">Back to the trail</button></div>
 </footer>
+
+<section id="title" class="screen">
+  <h1>Tiger Trail</h1>
+  <p class="lead">Four climates. Three tigers. One trail home.</p>
+  <ol>
+    <li><b>Play a card</b> to walk to the next space of that colour.</li>
+    <li><b>Or track:</b> leave the trail and find a sign of tiger life.</li>
+    <li><b>Read the weather.</b> It tells you which is better today.</li>
+  </ol>
+  <button id="play" type="button">Start</button>
+  <p class="best" id="best"></p>
+</section>
+
+<dialog id="ask"><div class="tag" id="asktag"></div><h2 id="askq"></h2><div id="answers"></div><p id="askwhy" hidden></p><button id="askok" type="button" hidden>Go on</button></dialog>
+<dialog id="fact"><div class="tag" id="facttag"></div><h2 id="facth"></h2><p id="factp"></p><p class="src" id="factsrc"></p><button id="factok" type="button">Back to the trail</button></dialog>
+<dialog id="journal"><div class="tag">Climate journal</div><h2 id="jh"></h2><div id="result"></div><div id="zones"></div><p class="src" id="srcs"></p><div class="row"><button id="again" type="button">Play again</button><button id="jclose" type="button">Close</button></div></dialog>
+
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 <script type="module" src="main.js"></script>
 </body></html>

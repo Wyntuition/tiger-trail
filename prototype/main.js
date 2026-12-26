@@ -1,506 +1,597 @@
-// Tiger Trail vision prototype: a lush 3D world in 4 climates, a bright board path, real-looking tigers.
+// Tiger Trail: connects the rules (rules.js), the words (facts.js), the world and the tigers.
 import * as THREE from 'three';
-import { Sky } from 'three/addons/objects/Sky.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeTiger } from './tiger.js';
+import { makeWorld, height, pathZ, trailDist, zoneAt, FLAT } from './world.js';
+import { ZONES, SIGNS, QUESTIONS, MEET, SOURCES } from './facts.js';
+import * as R from './rules.js';
+import * as snd from './sound.js';
 
-/* ---------- climates (facts: see the notes in the page) ---------- */
-const ZONES = [
-  { id: 'mangrove', name: 'Sundarbans mangroves', where: 'Bangladesh and India', tiger: 'Bengal tiger', climate: 'Tropical monsoon, tidal',
-    temp: 'About 20 to 35 °C', rain: 'About 1,600 to 2,000 mm a year, most in the June to September monsoon',
-    life: 'Tides flood the forest twice a day. Tigers here swim between islands in salty rivers.' },
-  { id: 'rainforest', name: 'Malayan rainforest', where: 'Peninsular Malaysia', tiger: 'Malayan tiger', climate: 'Tropical rainforest',
-    temp: 'About 23 to 33 °C all year', rain: 'About 2,500 mm a year, no dry season',
-    life: 'No winter at all. Thick forest gives shade and cover for hunting.' },
-  { id: 'grass', name: 'Terai grassland', where: 'Nepal and northern India', tiger: 'Bengal tiger', climate: 'Subtropical monsoon',
-    temp: 'Hot summers, often over 35 °C; cool winters', rain: 'About 2,000 mm a year, most in the summer monsoon',
-    life: 'Grass grows taller than a person. Tigers hide in it to hunt deer.' },
-  { id: 'taiga', name: 'Amur snowy forest', where: 'Russian Far East and north-east China', tiger: 'Amur tiger', climate: 'Cold temperate (snowy winters)',
-    temp: 'Winter often below -20 °C; warm summers', rain: 'About 600 to 900 mm of rain and snow a year',
-    life: 'Amur tigers grow long, thick winter fur and a layer of fat.' },
-];
-const zoneAt = (x) => Math.max(0, Math.min(3, Math.floor((x + 120) / 60)));
-const zoneBlend = (x) => { const f = (x + 120) / 60; return f - Math.floor(f); };
+const $ = (id) => document.getElementById(id), Q = new URLSearchParams(location.search);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt); // the same at every frame rate
+const wrapA = (x) => { while (x > Math.PI) x -= Math.PI * 2; while (x < -Math.PI) x += Math.PI * 2; return x; };
 
-/* ---------- renderer, scene, sky ---------- */
-const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.62;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 900);
+/* ---------- renderer ---------- */
+const canvas = $('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let quality = Math.min(devicePixelRatio, matchMedia('(pointer:coarse)').matches ? 1.6 : 2);
+renderer.setPixelRatio(quality);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.72;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(46, 1, 0.3, 900);
 const controls = new OrbitControls(camera, canvas);
-controls.enableDamping = true; controls.maxPolarAngle = 1.42; controls.minDistance = 8; controls.maxDistance = 90;
+Object.assign(controls, { enableDamping: true, enablePan: false, maxPolarAngle: 1.5, minPolarAngle: 0.35, minDistance: 3, maxDistance: 34 });
+const world = makeWorld(renderer, scene, camera);
 
-const sky = new Sky(); sky.scale.setScalar(4000); scene.add(sky);
-const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(62), THREE.MathUtils.degToRad(150));
-Object.assign(sky.material.uniforms, {});
-sky.material.uniforms.turbidity.value = 6; sky.material.uniforms.rayleigh.value = 1.6;
-sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.85;
-sky.material.uniforms.sunPosition.value.copy(sun);
-const pmrem = new THREE.PMREMGenerator(renderer);
-const envScene = new THREE.Scene(); const sky2 = new Sky(); sky2.scale.setScalar(4000); sky2.material.uniforms.sunPosition.value.copy(sun);
-sky2.material.uniforms.turbidity.value = 6; sky2.material.uniforms.rayleigh.value = 1.6; envScene.add(sky2);
-scene.environment = pmrem.fromScene(envScene).texture;
-scene.environmentIntensity = 0.45;
-scene.fog = new THREE.FogExp2('#a9c4c0', 0.0042);
-
-const light = new THREE.DirectionalLight('#fff2dc', 3.2);
-light.castShadow = true; light.shadow.mapSize.set(2048, 2048);
-light.shadow.camera.left = -40; light.shadow.camera.right = 40; light.shadow.camera.top = 40; light.shadow.camera.bottom = -40;
-light.shadow.camera.far = 300; light.shadow.bias = -0.0005; light.shadow.normalBias = 0.04;
-scene.add(light, light.target);
-scene.add(new THREE.HemisphereLight('#cfe6ff', '#3a4a1a', 0.5));
-
-/* ---------- noise and heights ---------- */
-function rng(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
-const R = rng(42);
-const perm = Array.from({ length: 512 }, () => R());
-function vnoise(x, z) {
-  const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j;
-  const h = (a, b) => perm[((a * 73 + b * 151) & 511 + 512) % 512];
-  const sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
-  const a = h(i, j) + (h(i + 1, j) - h(i, j)) * sx, b = h(i, j + 1) + (h(i + 1, j + 1) - h(i, j + 1)) * sx;
-  return a + (b - a) * sz;
+/* ---------- the trail ---------- */
+const COLOURS = [{ name: 'Red', css: '#e0483e' }, { name: 'Gold', css: '#efb32c' }, { name: 'Green', css: '#3fae62' }, { name: 'Blue', css: '#3b86d8' }, { name: 'Violet', css: '#9466d6' }];
+const curve = new THREE.CatmullRomCurve3(Array.from({ length: 441 }, (_, i) => new THREE.Vector3(-110 + i * 0.5, 0, pathZ(-110 + i * 0.5))));
+curve.arcLengthDivisions = 1200;
+const spots = Array.from({ length: R.N }, (_, i) => {
+  const p = curve.getPointAt(i / (R.N - 1)), t = curve.getTangentAt(i / (R.N - 1));
+  return { x: p.x, z: p.z, dir: Math.atan2(-t.z, t.x), nx: -t.z, nz: t.x };
+});
+const tiles = R.makeTiles((i) => zoneAt(spots[i].x)), TOP = 0.1;
+{
+  // round stones set in the path: a coloured face with a worn rim
+  const stone = new THREE.MeshStandardMaterial({ color: '#cfc4ae', roughness: 0.9 });
+  const print = (() => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const g = cv.getContext('2d'); g.fillStyle = '#2a1608';
+    for (const [x, y, a, b] of [[64, 82, 27, 21], [30, 56, 10, 14], [51, 36, 10, 15], [77, 36, 10, 15], [98, 56, 10, 14]]) { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  tiles.forEach((T, i) => {
+    const big = T.special === 'start' || T.special === 'end', r = big ? 2.5 : 1.45, s = spots[i];
+    const colour = T.special === 'tiger' ? '#f08a2a' : big ? '#f3ead6' : COLOURS[T.color].css;
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.12, 0.4, 40), stone); rim.position.set(s.x, FLAT + TOP - 0.22, s.z);
+    const face = new THREE.Mesh(new THREE.CylinderGeometry(r - 0.16, r - 0.13, 0.06, 40), new THREE.MeshPhysicalMaterial({ color: colour, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.5 }));
+    face.position.set(s.x, FLAT + TOP - 0.03, s.z);
+    for (const m of [rim, face]) { m.castShadow = m.receiveShadow = true; scene.add(m); }
+    if (T.special === 'tiger') {
+      const d = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshStandardMaterial({ map: print, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
+      d.rotation.set(-Math.PI / 2, 0, s.dir - Math.PI / 2); d.position.set(s.x, FLAT + TOP + 0.012, s.z); d.receiveShadow = true; scene.add(d);
+    }
+    T.r = r;
+  });
+  // home: a wooden gate with a warm light behind it
+  const e = spots[R.N - 1], wood = new THREE.MeshStandardMaterial({ color: '#7a4a24', roughness: 0.85 }), gate = new THREE.Group();
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 5.2, 10), wood); p.position.set(0, 2.6, s * 2.9); gate.add(p); }
+  for (const [y, w] of [[5.1, 7.6], [4.3, 6.4]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, w), wood); b.position.y = y; gate.add(b); }
+  gate.position.set(e.x + Math.cos(e.dir) * 2.4, FLAT, e.z - Math.sin(e.dir) * 2.4); gate.rotation.y = e.dir;
+  gate.traverse((o) => { o.castShadow = true; }); scene.add(gate);
+  const lamp = new THREE.PointLight('#ffb45a', 30, 14); lamp.position.set(0, 3.6, 0); gate.add(lamp);
 }
-const fbm = (x, z) => vnoise(x, z) * 0.55 + vnoise(x * 2.1, z * 2.1) * 0.28 + vnoise(x * 4.3, z * 4.3) * 0.17;
-
-// the trail: a winding line from west (mangrove) to east (snow)
-const pathZ = (x) => 14 * Math.sin(x / 22) + 5 * Math.sin(x / 9 + 1);
-const AMP = [1.0, 7, 2.2, 10], BASE = [0.2, 1.2, 0.8, 1.4];
-function height(x, z) {
-  const zi = zoneAt(x), f = zoneBlend(x), nz = Math.min(3, zi + 1), k = f > 0.85 ? (f - 0.85) / 0.15 : 0;
-  const n = fbm(x * 0.045, z * 0.045);
-  const raw = (q) => {
-    let h = BASE[q] + AMP[q] * n * n * 2;
-    if (q === 0) h = 0.5 + 1.4 * n - (Math.sin(x * 0.21 + n * 4) * Math.cos(z * 0.17) > 0.15 ? 2.2 : 0);
-    return h;
-  };
-  let h = raw(zi) * (1 - k) + raw(nz) * k;
-  // hills rise at the far edges
-  const e = Math.max(0, Math.abs(z) - 45);
-  h += e * e * 0.05 * (0.6 + n);
-  const d = Math.abs(z - pathZ(x));
-  if (d < 5.5) { const t = Math.max(0, (d - 3.2) / 2.3); h = 0.55 + (h - 0.55) * t * t; }
-  return h;
+function groundAt(x, z) {
+  const h = height(x, z);
+  if (trailDist(x, z) > 3) return h;
+  const i = nearestSpot(x, z), s = spots[i];
+  return Math.hypot(x - s.x, z - s.z) < tiles[i].r - 0.05 ? FLAT + TOP : h;
+}
+function nearestSpot(x, z) {
+  let b = 0, bd = 1e9;
+  for (let i = 0; i < R.N; i++) { const d = (spots[i].x - x) ** 2 + (spots[i].z - z) ** 2; if (d < bd) { bd = d; b = i; } }
+  return b;
 }
 
-/* ---------- terrain ---------- */
-const SIZE = 260, SEG = 260;
-const geo = new THREE.PlaneGeometry(SIZE, 140, SEG, 140);
-geo.rotateX(-Math.PI / 2);
-const pos = geo.attributes.position, cols = [];
-const C = {
-  mud: new THREE.Color('#4a3f26'), mangrove: new THREE.Color('#36621f'), forest: new THREE.Color('#1f4a14'),
-  grass: new THREE.Color('#7a8a2a'), snow: new THREE.Color('#eef3f8'), rock: new THREE.Color('#6d655c'), sand: new THREE.Color('#c8b07a'),
-};
-const tmp = new THREE.Color();
-for (let i = 0; i < pos.count; i++) {
-  const x = pos.getX(i), z = pos.getZ(i), h = height(x, z);
-  pos.setY(i, h);
-  const zi = zoneAt(x), n = vnoise(x * 0.3, z * 0.3);
-  const base = [C.mangrove, C.forest, C.grass, C.snow][zi];
-  tmp.copy(base);
-  if (zi === 0 && h < 0.4) tmp.copy(C.mud);
-  if (zi !== 3 && h > 6) tmp.lerp(C.rock, Math.min(1, (h - 6) / 4));
-  if (zi === 3 && n < 0.3) tmp.lerp(C.rock, 0.25);
-  tmp.offsetHSL(0, 0, (n - 0.5) * 0.08);
-  cols.push(tmp.r, tmp.g, tmp.b);
-}
-geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-geo.computeVertexNormals();
-const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
-ground.receiveShadow = true;
-scene.add(ground);
-
-/* ---------- water ---------- */
-const waterGeo = new THREE.PlaneGeometry(SIZE, 140, 120, 60); waterGeo.rotateX(-Math.PI / 2);
-const waterMat = new THREE.MeshPhysicalMaterial({ color: '#24443a', roughness: 0.3, metalness: 0.0, transparent: true, opacity: 0.93, clearcoat: 0, envMapIntensity: 0.3 });
-const water = new THREE.Mesh(waterGeo, waterMat); water.position.y = 0.05; water.receiveShadow = true; scene.add(water);
-const wpos = waterGeo.attributes.position, wbase = Float32Array.from(wpos.array);
-
-/* ---------- vegetation (instanced) ---------- */
-const dummy = new THREE.Object3D();
-function scatter(count, zone, test = () => true) {
-  const out = [];
-  let tries = 0;
-  while (out.length < count && tries++ < count * 40) {
-    const x = -120 + zone * 60 + R() * 60, z = -60 + R() * 120, h = height(x, z);
-    if (Math.abs(z - pathZ(x)) < 9 || !test(h, x, z)) continue;
-    out.push([x, h, z]);
+/* ---------- moving: one controller for every tiger ----------
+   A tiger turns at a limited rate, slows for sharp turns, speeds up and slows down smoothly,
+   and only moves forward. Its legs are driven by the distance it really moves. */
+const WALK = 1.3, TROT = 2.3, RUN = 3.5;
+function mover(t, heading = 0) { return { mesh: t, heading, speed: 0, turn: 0, y: t.position.y, swim: false, sniff: false, look: undefined }; }
+function drive(m, dt, wantHeading, wantSpeed, maxTurn = 2) {
+  const err = wrapA(wantHeading - m.heading);
+  m.turn += (clamp(err * 2.8, -maxTurn, maxTurn) - m.turn) * ease(5, dt);
+  m.heading = wrapA(m.heading + m.turn * dt);
+  const align = Math.max(0, Math.cos(Math.min(Math.PI, Math.abs(err) * 1.3)));
+  const target = wantSpeed * (0.15 + 0.85 * align) * (m.swim ? 0.6 : 1);
+  m.speed += (target - m.speed) * ease(target > m.speed ? 1.7 : 3.2, dt);
+  if (m.speed < 0.004) m.speed = 0;
+  const P = m.mesh.position, fx = Math.cos(m.heading), fz = -Math.sin(m.heading), ox = P.x, oz = P.z;
+  if (m.speed > 0) {
+    const nx = clamp(P.x + fx * m.speed * dt, -117, 117), nz = clamp(P.z + fz * m.speed * dt, -56, 56);
+    if (height(nx, nz) < 8) { P.x = nx; P.z = nz; } else m.speed *= 0.5;
+    world.pushOut(P);
   }
-  return out;
+  const h = groundAt(P.x, P.z), wl = world.waterY();
+  m.swim = h < wl - 0.42;
+  const pitch = m.swim ? 0 : Math.atan2(height(P.x + fx * 0.8, P.z + fz * 0.8) - height(P.x - fx * 0.8, P.z - fz * 0.8), 1.6);
+  m.y += ((m.swim ? wl - 0.62 : h) - m.y) * ease(9, dt);
+  P.y = m.y; m.mesh.rotation.y = m.heading;
+  m.mesh.userData.update(dt, Math.min(m.speed, dt > 0 ? Math.hypot(P.x - ox, P.z - oz) / dt + 0.001 : 0), m.turn, m.swim, clamp(pitch, -0.45, 0.45), { sniff: m.sniff, look: m.look });
 }
-function lumpy(r, detail = 1, amt = 0.25) {
-  const g = new THREE.SphereGeometry(r, 10 + detail * 6, 8 + detail * 4), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); v.multiplyScalar(1 + (vnoise(v.x * 1.4 + 9 + v.y * 0.7, v.z * 1.4 + v.y) - 0.5) * amt * 2.4); p.setXYZ(i, v.x, v.y, v.z); }
-  g.computeVertexNormals();
-  return g;
+// steer to a point; with last = true it stops there gently and returns true
+function seek(m, dt, x, z, speed, last, maxTurn) {
+  const P = m.mesh.position, dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz), near = d < 0.14;
+  // no progress for a second: something is in the way, so walk around it, first on one side, then on the other
+  if (m.goalX !== x || m.goalZ !== z) Object.assign(m, { goalX: x, goalZ: z, best: d, still: 0, around: 0, way: 1 });
+  if (d < m.best - 0.15) { m.best = d; m.still = 0; } else m.still += dt;
+  if (m.still > 1.2 && !near && m.around <= 0) { m.around = 1.6; m.way = -m.way; m.still = -1.2; }
+  m.around -= dt;
+  drive(m, dt, near ? m.heading : Math.atan2(-dz, dx) + (m.around > 0 ? 1.15 * m.way : 0), near ? 0 : last ? Math.min(speed, d * 1.5 + 0.1) : speed, maxTurn);
+  return last && near;
 }
-function inst(geom, mat, list, place) {
-  const m = new THREE.InstancedMesh(geom, mat, list.length);
-  m.castShadow = true; m.receiveShadow = true;
-  list.forEach((p, i) => { place(dummy, p, i); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); });
-  if (mat.vertexColors === false && m.instanceColor === null) { /* fine */ }
-  scene.add(m);
-  return m;
-}
-function tint(m, list, cols) { list.forEach((_, i) => m.setColorAt(i, new THREE.Color(cols[Math.floor(R() * cols.length)]))); m.instanceColor.needsUpdate = true; }
-const bark = new THREE.MeshStandardMaterial({ color: '#5a4030', roughness: 1 });
-const leaf = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 });
 
-// mangroves: trunks on stilt roots, round dark crowns, by the water
-const mang = scatter(170, 0, (h) => h > 0.05 && h < 2.4);
-inst(new THREE.CylinderGeometry(0.18, 0.3, 3, 6), bark, mang, (d, [x, h, z]) => { d.position.set(x, h + 1.3, z); d.scale.setScalar(1); d.rotation.set(0, 0, 0); });
-for (let k = 0; k < 4; k++) {
-  inst(new THREE.CylinderGeometry(0.05, 0.08, 1.8, 4), bark, mang, (d, [x, h, z], i) => {
-    const a = k * 1.57 + i; d.position.set(x + Math.cos(a) * 0.5, h + 0.4, z + Math.sin(a) * 0.5); d.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
+/* ---------- the three players: all tigers ---------- */
+const SIZE = 0.82, CAST = [
+  { name: 'You', kind: 'bengal', css: '#ffc94a', lane: 0, seed: 11 },
+  { name: 'Asha', kind: 'sumatran', css: '#ff7d6b', lane: 1.25, seed: 5, style: 0.75 },
+  { name: 'Kofi', kind: 'amur', css: '#7cc4ff', lane: -1.25, seed: 9, style: 0.25 },
+];
+const ringG = new THREE.RingGeometry(0.72, 0.86, 48); ringG.rotateX(-Math.PI / 2);
+const actors = CAST.map((c, i) => {
+  const t = makeTiger(c.kind, c.seed); t.scale.setScalar(SIZE * (c.kind === 'amur' ? 1.08 : c.kind === 'sumatran' ? 0.92 : 1)); scene.add(t);
+  const ring = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: c.css, transparent: true, opacity: 0.75, depthWrite: false })); ring.renderOrder = 2; scene.add(ring);
+  return { ...c, i, t, ring, m: mover(t), job: null };
+});
+const me = actors[0];
+const spotOf = (a, k) => {
+  const s = spots[k], end = k === R.N - 1 ? (a.i ? 1.1 : 1) : 1;
+  return [s.x + s.nx * a.lane * end, s.z + s.nz * a.lane * end];
+};
+me.t.userData.st.onStep = (front, v) => snd.step(v);
+
+/* ---------- wild tigers, each in its own habitat ---------- */
+const wild = [['bengal', 3, -92, 1], ['malayan', 6, -32, -1], ['bengal', 7, 24, 1], ['amur', 13, 86, -1]].map(([kind, seed, cx, side], i) => {
+  const t = makeTiger(kind, seed), cz = pathZ(cx) + side * 10; scene.add(t);
+  t.position.set(cx + 5, height(cx + 5, cz), cz);
+  return { t, cx, cz, a: 0, pause: 6 + i * 3, rest: 0, m: mover(t, i), met: false };
+});
+
+/* ---------- a sign to find: a mark in the world, a glow, and a scent on the air ---------- */
+const sign = new THREE.Group(); sign.visible = false; scene.add(sign);
+const props = {};
+{
+  const dark = new THREE.MeshStandardMaterial({ color: '#2b2118', roughness: 1 }), trunk = new THREE.MeshStandardMaterial({ color: '#75604c', roughness: 1 }), raw = new THREE.MeshStandardMaterial({ color: '#e0bd8c', roughness: 0.9 });
+  const padG = new THREE.CircleGeometry(1, 14); padG.rotateX(-Math.PI / 2);
+  const prints = new THREE.Group();
+  for (let i = 0; i < 6; i++) {
+    const p = new THREE.Group();
+    for (const [x, z, a, b] of [[0, 0, 0.115, 0.14], [0.16, -0.12, 0.05, 0.042], [0.21, -0.042, 0.055, 0.042], [0.21, 0.042, 0.055, 0.042], [0.16, 0.12, 0.05, 0.042]]) { const c = new THREE.Mesh(padG, dark); c.position.set(x, 0, z); c.scale.set(a, 1, b); p.add(c); }
+    p.position.set(-1.3 + i * 0.52, 0.035, i % 2 ? 0.2 : -0.2); prints.add(p);
+  }
+  const scratch = new THREE.Group(), tr = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.46, 6, 12), trunk); tr.position.y = 2.8; scratch.add(tr);
+  for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.95 - (i % 2) * 0.2, 0.05), raw); const a = -0.42 + i * 0.28; m.position.set(-Math.cos(a) * 0.4, 1.75 + (i % 2) * 0.08, Math.sin(a) * 0.4); m.rotation.set(0.1, a, 0.03); scratch.add(m); }
+  const rest = new THREE.Group();
+  for (let i = 0; i < 60; i++) { const a = i * 2.4, d = 0.75 + (i % 5) * 0.09, b = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.7, 4), i % 3 ? raw : trunk); b.position.set(Math.cos(a) * d, 0.09, Math.sin(a) * d * 0.8); b.rotation.set(0, -a, -1.25 - (i % 4) * 0.08); rest.add(b); }
+  const bed = new THREE.Mesh(padG, dark); bed.scale.set(0.8, 1, 0.62); bed.position.y = 0.04; rest.add(bed);
+  Object.assign(props, { prints, scratch, rest });
+  for (const p of Object.values(props)) { p.traverse((o) => { o.castShadow = o.receiveShadow = true; }); sign.add(p); }
+}
+const dot = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.35, 'rgba(255,255,255,.45)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(cv);
+})();
+const SC = 46, scentG = new THREE.BufferGeometry(); scentG.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(SC * 3), 3));
+const scent = new THREE.Points(scentG, new THREE.PointsMaterial({ map: dot, color: '#ffcf5a', size: 0.42, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+scent.frustumCulled = false; scent.visible = false; scene.add(scent);
+const halo = new THREE.Mesh(new THREE.RingGeometry(1.35, 1.55, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffcf5a', transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+halo.position.y = 0.1; sign.add(halo);
+
+// a free place near the trail: not in water, not on a hill, not in a tree
+function findPlace(k, side, spin = 0) {
+  const s = spots[k];
+  for (let i = 0; i < 90; i++) {
+    const sd = i % 2 ? -side : side, d = 9 + ((i * 7 + spin * 5) % 6), f = 2 + ((i * 5 + spin * 3) % 9) - (i > 40 ? 6 : 0);
+    const x = clamp(s.x + s.nx * sd * d + Math.cos(s.dir) * f, -115, 115), z = clamp(s.z + s.nz * sd * d - Math.sin(s.dir) * f, -40, 40), h = height(x, z);
+    if (h > 0.45 && h < 6.5 && trailDist(x, z) > 5.5 && world.isClear(x, z, i > 60 ? 0.8 : 1.4)) return { x, z, h };
+  }
+  return { x: s.x + s.nx * 3.4, z: s.z + s.nz * 3.4, h: FLAT };
+}
+
+/* ---------- markers for the two cards ---------- */
+const marks = [0, 1].map(() => {
+  const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
+  const beam = new THREE.CylinderGeometry(1.3, 1.34, 2.2, 32, 1, true), n = beam.attributes.position, c = [];
+  for (let i = 0; i < n.count; i++) { const v = n.getY(i) > 0 ? 0 : 1; c.push(v, v, v); }
+  beam.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); mat.vertexColors = true;
+  const b = new THREE.Mesh(beam, mat); b.position.y = 1.1; g.add(b); g.visible = false; scene.add(g);
+  return { g, mat };
+});
+
+/* ---------- labels in the world ---------- */
+const tags = [], pv = new THREE.Vector3();
+function tag(cls, text, at, life = Infinity, css) {
+  const el = document.createElement('div'); el.className = `tagx ${cls}`; el.textContent = text; if (css) el.style.setProperty('--c', css);
+  $('tags').append(el);
+  const t = { el, at, life, age: 0, on: true }; tags.push(t);
+  return t;
+}
+function drawTags(dt) {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  for (let i = tags.length - 1; i >= 0; i--) {
+    const t = tags[i]; t.age += dt;
+    if (t.age > t.life) { t.el.remove(); tags.splice(i, 1); continue; }
+    pv.copy(t.at()); if (t.life < 99) pv.y += t.age * 0.7;
+    pv.project(camera);
+    const show = t.on && pv.z < 1 && Math.abs(pv.x) < 1.05 && Math.abs(pv.y) < 1.05;
+    t.el.style.display = show ? '' : 'none';
+    if (show) t.el.style.transform = `translate(${(pv.x * 0.5 + 0.5) * w}px,${(-pv.y * 0.5 + 0.5) * h}px) translate(-50%,-100%)`;
+  }
+}
+const over = (a, y = 1.75) => () => pv.set(a.t.position.x, a.t.position.y + y, a.t.position.z);
+actors.slice(1).forEach((a) => tag('', a.name, over(a)));
+const goTags = [0, 1].map((i) => { const t = tag('go', '', () => { const p = marks[i].g.position; return pv.set(p.x, p.y + 1.5, p.z); }); t.on = false; return t; });
+
+/* ---------- the game ---------- */
+let G, phase = 'title', goal = null, factOpen = false, seenZone = -1, autoWalk = false, clickTo = null, toastT = 0, placeT = 0, asked = new Set(), sayT = '';
+const setPhase = (p) => { phase = p; document.body.dataset.phase = p; };
+const say = (t) => { if (t !== sayT) { sayT = t; $('say').textContent = t; } };
+function toast(text, s = 4.5) { $('toast').textContent = text; $('toast').hidden = false; toastT = s; }
+const zoneOf = (p) => tiles[p.tile].zone;
+
+function drawScores() {
+  $('scores').replaceChildren(...actors.map((a, i) => {
+    const d = document.createElement('div'), b = document.createElement('b'), old = a.shown ?? 0; d.className = 'score'; d.style.setProperty('--c', a.css);
+    b.textContent = G.players[i].score; d.append(a.name, b); if (G.players[i].score > old) d.classList.add('up'); a.shown = G.players[i].score;
+    return d;
+  }));
+}
+function gain(a, n) { if (n) tag('pop', `+${n}`, over(a, 1.9), 1.7); drawScores(); }
+
+function start() {
+  const names = CAST.map((c) => c.name);
+  G = R.newGame(tiles, Q.has('seed') ? +Q.get('seed') + games++ : Date.now() % 1e9, names); asked = new Set(); seenZone = -1; goal = null; wild.forEach((w) => { w.met = false; });
+  actors.forEach((a) => {
+    const [x, z] = spotOf(a, 0); a.shown = 0; a.job = null;
+    a.t.position.set(x, groundAt(x, z), z); Object.assign(a.m, { y: a.t.position.y, heading: spots[0].dir, speed: 0, turn: 0, sniff: false, look: undefined });
+  });
+  camYaw = spots[0].dir + Math.PI; drawScores(); beginRound(true);
+}
+const RULE = { travel: 'Good for walking: cards go 2 spaces more', track: 'Good for tracking: a sign is worth 2 points' };
+function showWeather(jump) {
+  const z = zoneOf(G.players[0]), kind = R.weather(G, z), Z = ZONES[z], next = R.weather(G, z, G.round + 1);
+  $('weather').dataset.kind = kind; $('wname').textContent = Z[kind].name; $('wrule').textContent = RULE[kind];
+  $('wnext').textContent = next === kind ? 'Next round: the same' : `Next round: ${Z[next].name.toLowerCase()}`;
+  world.setMood(z, kind, jump);
+  const wetNow = kind === 'track' && (z === 1 || z === 2);
+  snd.setPlace({ zone: z, wind: [0.4, 0.15, 0.6, 1][z], rain: wetNow ? 1 : 0, bugs: wetNow || z === 3 ? 0 : [0.5, 1, 0.6][z], water: z === 0 ? (kind === 'travel' ? 1 : 0.35) : 0, birds: wetNow ? 0.1 : [0.6, 1, 0.7, 0.12][z] });
+}
+function enterZone(z) {
+  if (z === seenZone) return;
+  seenZone = z;
+  $('place').firstElementChild.textContent = ZONES[z].name; $('place').lastElementChild.textContent = `${ZONES[z].climate}. Home of the ${ZONES[z].tiger}.`;
+  $('place').classList.add('on'); placeT = 3.6;
+}
+function beginRound(first) {
+  const p = G.players[0], z = zoneOf(p);
+  setPhase('choose'); autoWalk = false; clickTo = null; $('toast').hidden = true;
+  showWeather(first); enterZone(z);
+  // the next sign for this climate waits near your space
+  if (R.canTrack(G, p)) {
+    if (!goal || goal.zone !== z || goal.sign !== p.found[z]) {
+      const S = SIGNS[z][p.found[z]], at = findPlace(p.tile, (p.tile + p.found[z]) % 2 ? 1 : -1, p.tile);
+      goal = { ...at, zone: z, sign: p.found[z], near: p.tile };
+      for (const [k, o] of Object.entries(props)) o.visible = k === S.prop;
+      sign.position.set(at.x, at.h, at.z); sign.rotation.set(0, S.prop === 'scratch' ? Math.atan2(-(at.z - spots[p.tile].z), at.x - spots[p.tile].x) : p.tile, 0);
+      if (S.prop === 'scratch') halo.scale.setScalar(1.1); else halo.scale.setScalar(1);
+    } else if (Math.hypot(goal.x - spots[p.tile].x, goal.z - spots[p.tile].z) > 20) { goal = null; beginRound(false); return; }
+  } else goal = null;
+  sign.visible = !!goal;
+  drawHand();
+}
+function drawHand() {
+  const p = G.players[0], kind = R.weather(G, zoneOf(p));
+  p.hand.forEach((c, i) => {
+    const to = R.target(G, p, c), el = document.querySelector(`.card[data-i="${i}"]`), sp = tiles[to].special, steps = to - p.tile;
+    el.style.setProperty('--c', COLOURS[c.c].css); el.dataset.dbl = c.dbl ? 1 : 0;
+    el.innerHTML = '<span class="sw"></span><strong></strong><small></small>';
+    el.children[1].textContent = (c.dbl ? 'Double ' : '') + COLOURS[c.c].name.toLowerCase().replace(/^./, (s) => (c.dbl ? s : s.toUpperCase()));
+    el.children[2].textContent = sp === 'end' ? 'Home!' : `${steps} space${steps > 1 ? 's' : ''}${sp === 'tiger' ? ', question' : ''}`;
+    el.classList.toggle('good', kind === 'travel');
+    const s = spots[to]; marks[i].g.position.set(s.x, FLAT + TOP, s.z); marks[i].g.visible = true; marks[i].mat.color.set(COLOURS[c.c].css);
+    goTags[i].on = true; goTags[i].el.textContent = sp === 'tiger' ? `${steps}, question` : sp === 'end' ? 'Home' : steps; goTags[i].el.style.setProperty('--c', COLOURS[c.c].css);
+  });
+  const left = R.signsLeft(G, p), can = R.canTrack(G, p), tr = $('track');
+  tr.innerHTML = '<span class="sw"><i></i><i></i><i></i></span><strong></strong><small></small>';
+  [...tr.querySelectorAll('i')].forEach((d, i) => d.classList.toggle('no', i >= left));
+  tr.children[1].textContent = 'Track'; tr.children[2].textContent = can ? `+${kind === 'track' ? 2 : 1} point${kind === 'track' ? 's' : ''}, 2 new cards` : 'All signs found here';
+  tr.disabled = !can; tr.classList.toggle('good', can && kind === 'track');
+  say(G.round === 0 ? 'The gold edge shows what this weather helps.' : '');
+}
+function hideMarks() { marks.forEach((m) => { m.g.visible = false; }); goTags.forEach((t) => { t.on = false; }); }
+
+function rivalsAct() {
+  actors.slice(1).forEach((a) => {
+    const p = G.players[a.i], c = R.rivalChoice(G, p, a.style);
+    if (c.track) { const at = findPlace(p.tile, a.lane > 0 ? 1 : -1, p.tile + 3), res = R.track(G, p); a.job = { kind: 'sign', at, res, t: 0, wait: 0 }; } else walkJob(a, R.play(G, p, c.card));
   });
 }
-tint(inst(lumpy(2.0), leaf, mang, (d, [x, h, z], i) => { d.position.set(x, h + 3.4, z); d.rotation.set(0, i, 0); d.scale.set(1.3, 0.75, 1.3); }), mang, ['#2f5a24', '#3a6a2a', '#2a4f22']);
-
-// rainforest: tall trunks, layered crowns, ferns and palms below
-const rf = scatter(420, 1, (h) => h > 0.4);
-inst(new THREE.CylinderGeometry(0.25, 0.45, 12, 7), bark, rf, (d, [x, h, z], i) => { const s = 0.7 + (i % 5) * 0.12; d.position.set(x, h + 6 * s, z); d.scale.set(1, s, 1); d.rotation.set(0, 0, 0); });
-tint(inst(lumpy(3.2, 1, 0.3), leaf, rf, (d, [x, h, z], i) => { const s = 0.7 + (i % 5) * 0.12; d.position.set(x, h + 12 * s, z); d.scale.set(1.2, 0.6, 1.2); d.rotation.set(0, i, 0); }), rf, ['#1f5a1c', '#2b6b22', '#356f1e', '#20501c']);
-tint(inst(lumpy(2.2, 1, 0.3), leaf, rf, (d, [x, h, z], i) => { d.position.set(x + 1.5, h + 7, z - 1); d.scale.set(1, 0.6, 1); d.rotation.set(0, i * 2, 0); }), rf, ['#2e7a2a', '#3d8a2e', '#24602a']);
-const ferns = scatter(900, 1, (h) => h > 0.3);
-tint(inst(lumpy(0.9, 0, 0.4), leaf, ferns, (d, [x, h, z], i) => { d.position.set(x, h + 0.3, z); d.scale.set(1.3, 0.6, 1.3); d.rotation.set(0, i, 0); }), ferns, ['#3f8a2e', '#4f9a36', '#2f7026']);
-
-// terai: very tall grass that sways, a few sal trees, flowers
-const grassMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, side: THREE.DoubleSide });
-const wind = { value: 0 };
-grassMat.onBeforeCompile = (sh) => {
-  sh.uniforms.uTime = wind;
-  sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
-    '#include <begin_vertex>\n float sway = sin(uTime * 1.6 + instanceMatrix[3].x * 0.25 + instanceMatrix[3].z * 0.2) * 0.35 * uv.y;\n transformed.x += sway; transformed.z += sway * 0.4;');
-};
-const blade = new THREE.PlaneGeometry(0.35, 3.2, 1, 4); blade.translate(0, 1.6, 0);
-{ const p = blade.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 - y / 3.4)); } }
-const grass = scatter(14000, 2, (h) => h > 0.4 && h < 5);
-tint(inst(blade, grassMat, grass, (d, [x, h, z], i) => { d.position.set(x, h - 0.1, z); d.rotation.set((R() - 0.5) * 0.3, R() * 6.3, (R() - 0.5) * 0.3); d.scale.setScalar(0.7 + R() * 0.8); }), grass, ['#9aa845', '#b4b552', '#7f9a3a', '#c2b45e']);
-const sal = scatter(70, 2, (h) => h > 0.6);
-inst(new THREE.CylinderGeometry(0.22, 0.35, 8, 7), bark, sal, (d, [x, h, z]) => { d.position.set(x, h + 4, z); d.scale.setScalar(1); d.rotation.set(0, 0, 0); });
-tint(inst(lumpy(2.6, 1, 0.3), leaf, sal, (d, [x, h, z], i) => { d.position.set(x, h + 8.5, z); d.scale.set(1.2, 0.8, 1.2); d.rotation.set(0, i, 0); }), sal, ['#4f7a2a', '#5d8a30']);
-
-// taiga: tall pines with snow, falling snow
-const pines = scatter(520, 3, (h) => h > 0.4 && h < 14);
-inst(new THREE.CylinderGeometry(0.15, 0.3, 3, 6), bark, pines, (d, [x, h, z], i) => { const s = 0.8 + (i % 4) * 0.15; d.position.set(x, h + 1.5 * s, z); d.scale.setScalar(s); d.rotation.set(0, 0, 0); });
-for (let k = 0; k < 3; k++) {
-  const cone = new THREE.ConeGeometry(2.3 - k * 0.6, 3.4, 9); cone.translate(0, 1.7, 0);
-  tint(inst(cone, leaf, pines, (d, [x, h, z], i) => { const s = 0.8 + (i % 4) * 0.15; d.position.set(x, h + (2 + k * 2.2) * s, z); d.scale.setScalar(s); d.rotation.set(0, i, 0); }), pines, ['#1f3f30', '#244a35', '#2a4a3a']);
-  const cap = new THREE.ConeGeometry(2.0 - k * 0.55, 1.3, 9); cap.translate(0, 2.8, 0);
-  inst(cap, new THREE.MeshStandardMaterial({ color: '#f4f8fc', roughness: 0.7 }), pines, (d, [x, h, z], i) => { const s = 0.8 + (i % 4) * 0.15; d.position.set(x, h + (2 + k * 2.2) * s, z); d.scale.setScalar(s); d.rotation.set(0, i, 0); });
+function walkJob(a, res) {
+  const P = a.t.position, [x, z] = spotOf(a, res.from), far = Math.hypot(P.x - x, P.z - z) > 2.2;
+  a.job = { kind: 'walk', k: far ? res.from : Math.min(res.from + 1, res.to), res, delay: a.i * 0.35, t: 0 };
 }
-const flakes = new THREE.BufferGeometry(), fl = [];
-for (let i = 0; i < 4000; i++) fl.push(60 + R() * 70, R() * 30, -50 + R() * 100);
-flakes.setAttribute('position', new THREE.Float32BufferAttribute(fl, 3));
-const snow = new THREE.Points(flakes, new THREE.PointsMaterial({ color: '#ffffff', size: 0.18, transparent: true, opacity: 0.9 }));
-scene.add(snow);
+function playCard(i) {
+  if (phase !== 'choose') return;
+  snd.cardFlick(); hideMarks(); setPhase('resolve'); sign.visible = false;
+  const res = R.play(G, G.players[0], i); walkJob(me, res); rivalsAct();
+  say(res.to === R.N - 1 ? 'You run for home!' : '');
+}
+function startTrack() {
+  if ((phase !== 'choose' && phase !== 'track') || !goal) return;
+  if (phase === 'choose') { hideMarks(); setPhase('track'); snd.chuff(0.12); }
+  say(matchMedia('(pointer:coarse)').matches ? 'Follow the gold scent: use the stick, or tap the ground.' : 'Follow the gold scent: arrow keys, WASD, or click the ground. Shift runs.');
+}
+function backToTrail() { if (phase !== 'track') return; setPhase('choose'); me.job = { kind: 'home' }; autoWalk = false; clickTo = null; drawHand(); }
+function foundSign() {
+  const g = goal, S = SIGNS[g.zone][g.sign], res = R.track(G, G.players[0]);
+  goal = null; scent.visible = false; autoWalk = false; clickTo = null; say('');
+  setPhase('resolve'); me.m.sniff = true; me.job = { kind: 'read' }; factOpen = true; snd.found(); gain(me, res.points); rivalsAct();
+  $('facttag').textContent = `Sign ${g.sign + 1} of 3 in the ${ZONES[g.zone].name}: +${res.points}`;
+  $('facth').textContent = S.title; $('factp').textContent = S.text; $('factsrc').textContent = `Source: ${SOURCES[S.src].name}`;
+  later(1.1, () => $('fact').showModal());
+}
+const timers = [];
+const later = (s, fn) => timers.push({ s, fn });
 
-// rocks everywhere
-const rocks = [0, 1, 2, 3].flatMap((zn) => scatter(40, zn, (h) => h > 0.3));
-tint(inst(lumpy(1, 1, 0.35), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 }), rocks, (d, [x, h, z], i) => { d.position.set(x, h, z); d.scale.set(1 + (i % 3) * 0.5, 0.6, 1 + (i % 2) * 0.4); d.rotation.set(0, i, 0); }), rocks, ['#77706a', '#8a837a', '#6a645e']);
+function askQuestion(z) {
+  const pool = QUESTIONS[z].map((_, i) => i).filter((i) => !asked.has(z * 10 + i)), i = pool[Math.floor(G.r() * pool.length)] ?? 0, q = QUESTIONS[z][i];
+  asked.add(z * 10 + i); factOpen = true;
+  $('asktag').textContent = `Climate question: +${R.ANSWER} points`; $('askq').textContent = q.q; $('askwhy').hidden = $('askok').hidden = true;
+  $('answers').replaceChildren(...q.a.map((t, k) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+    b.onclick = () => {
+      const ok = k === q.ok; R.answer(G.players[0], ok);
+      [...$('answers').children].forEach((o, j) => { o.disabled = true; if (j === q.ok) o.className = 'ok'; else if (j === k) o.className = 'no'; });
+      if (ok) { snd.right(); gain(me, R.ANSWER); } else snd.wrong();
+      $('askwhy').textContent = (ok ? 'Yes. ' : 'Not this time. ') + q.why; $('askwhy').hidden = $('askok').hidden = false; $('askok').focus();
+    };
+    return b;
+  }));
+  $('ask').showModal();
+}
 
-/* ---------- the board: a bright trail of glossy spaces ---------- */
-const COLORS = [
-  { name: 'Red', css: '#e8344a' }, { name: 'Yellow', css: '#ffc22e' }, { name: 'Green', css: '#2fc46a' }, { name: 'Blue', css: '#2f86f5' }, { name: 'Purple', css: '#9a5cf0' },
-];
-const tiles = [];
-{
-  const pts = [];
-  for (let x = -110; x <= 110; x += 0.5) pts.push(new THREE.Vector3(x, 0.6, pathZ(x)));
-  const curve = new THREE.CatmullRomCurve3(pts), N = 64;
-  for (let i = 0; i < N; i++) {
-    const p = curve.getPointAt(i / (N - 1));
-    const special = i % 8 === 4 ? 'tiger' : i === 0 ? 'start' : i === N - 1 ? 'end' : null;
-    const col = special === 'tiger' ? '#ff8a1e' : special ? '#ffffff' : COLORS[i % 5].css;
-    const mat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 0.4 });
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(special === 'end' || special === 'start' ? 2.6 : 1.55, 1.7, 0.45, 32), mat);
-    t.position.set(p.x, 0.75, p.z); t.castShadow = true; t.receiveShadow = true; scene.add(t);
-    if (special === 'tiger') {
-      for (const o of [-0.6, 0, 0.6]) {
-        const st = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 1.8 - Math.abs(o)), new THREE.MeshStandardMaterial({ color: '#1a120c' }));
-        st.position.set(p.x + o, 1.0, p.z); scene.add(st);
-      }
-    }
-    tiles.push({ x: p.x, z: p.z, color: special ? -1 : i % 5, special });
+function arrive(a) {
+  const { res } = a.job, p = G.players[a.i]; a.job = null;
+  if (res.special === 'end') { snd.chuff(a.i ? 0.12 : 0.35); if (a.i) toast(`${a.name} is home!`); return; }
+  if (res.special !== 'tiger') return;
+  if (!a.i) { askQuestion(tiles[res.to].zone); return; }
+  const ok = G.r() < R.RIVAL_RIGHT; R.answer(p, ok); gain(a, ok ? R.ANSWER : 0);
+}
+function endRound() {
+  R.endRound(G);
+  if (!G.over) { beginRound(); return; }
+  setPhase('over'); drawScores(); say(''); snd.win();
+  const mine = G.players[0].score; let best = 0;
+  try { best = +localStorage.getItem('tiger-trail-best') || 0; if (mine > best) localStorage.setItem('tiger-trail-best', mine); } catch { /* storage can be off */ }
+  later(1.6, () => openJournal(best));
+}
+
+/* ---------- journal and results ---------- */
+function openJournal(best) {
+  const over_ = G.over, p = G.players[0], top = Math.max(...G.players.map((q) => q.score));
+  const signs = p.found.reduce((a, b) => a + b, 0);
+  $('jh').textContent = !over_ ? `${signs} of 12 signs found` : p.score === top ? (G.players.filter((q) => q.score === top).length > 1 ? 'A shared win!' : 'You win!') : `${G.players.find((q) => q.score === top).name} wins this time`;
+  $('result').innerHTML = '';
+  if (over_) {
+    const t = document.createElement('table'); t.innerHTML = '<tr><th>Tiger</th><th>Place</th><th>Signs</th><th>Answers</th><th>Points</th></tr>';
+    [...G.players].sort((a, b) => b.score - a.score).forEach((q) => {
+      const r = t.insertRow(); if (q === p) r.className = 'me';
+      for (const v of [q.name, `${q.place}${['', 'st', 'nd', 'rd'][q.place]}, +${R.HOME[q.place - 1]}`, q.found.reduce((a, b) => a + b, 0), `${q.right} of ${q.asked}`, q.score]) r.insertCell().textContent = v;
+    });
+    const n = document.createElement('p'); n.textContent = p.score > best ? (best ? `A new best score! Before: ${best}.` : 'This is your first score to beat.') : `Your best score is ${best}.`;
+    $('result').append(t, n);
   }
-  // a sanctuary gate at the end
-  const end = tiles[tiles.length - 1], wood = new THREE.MeshStandardMaterial({ color: '#7a4a24', roughness: 0.8 });
-  for (const s of [-1, 1]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 6, 10), wood); post.position.set(end.x + s * 2.6, 3.6, end.z); post.castShadow = true; scene.add(post); }
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.7, 0.7), new THREE.MeshPhysicalMaterial({ color: '#ff8a1e', clearcoat: 1 })); beam.position.set(end.x, 6.6, end.z); beam.castShadow = true; scene.add(beam);
+  $('zones').replaceChildren(...ZONES.map((Z, z) => {
+    const d = document.createElement('div'), bar = (name, cls, l, w, text) => `<div class="bar"><span>${name}</span><div><i class="${cls}" style="left:${l}%;width:${w}%"></i></div><span>${text}</span></div>`;
+    d.innerHTML = `<h3></h3><p></p>${bar('Rain', '', 0, Z.rain / 28, `${Z.rain.toLocaleString('en')} mm a year`)}${bar('Heat', 't', (Z.cold + 30) / 0.75, (Z.hot - Z.cold) / 0.75, `${Z.cold} to ${Z.hot} °C`)}<ul></ul>`;
+    d.children[0].textContent = Z.name; d.children[1].textContent = `${Z.where}. ${Z.climate}.`;
+    SIGNS[z].forEach((s, i) => { const li = document.createElement('li'), got = i < p.found[z]; li.className = got ? '' : 'no'; li.textContent = got ? s.text : 'Not found yet'; d.lastElementChild.append(li); });
+    return d;
+  }));
+  const S = Object.values(SOURCES); $('srcs').textContent = 'Sources: ';
+  S.forEach((s, i) => { const a = document.createElement('a'); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = s.name; $('srcs').append(a, i < S.length - 1 ? '; ' : '.'); });
+  $('again').hidden = !over_; $('jclose').textContent = over_ ? 'Look around' : 'Close';
+  if (!$('journal').open) $('journal').showModal();
+  $('journal').scrollTop = 0;
 }
 
-/* ---------- player pieces: you are a tiger; the rivals are glossy pieces ---------- */
-function piece(css) {
-  const g = new THREE.Group(), m = new THREE.MeshPhysicalMaterial({ color: css, roughness: 0.2, clearcoat: 1 });
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.25, 24), m); base.position.y = 0.12;
-  const body = new THREE.Mesh(new THREE.ConeGeometry(0.48, 1.4, 24), m); body.position.y = 0.9;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 24, 16), m); head.position.y = 1.75;
-  for (const p of [base, body, head]) { p.castShadow = true; g.add(p); }
-  return g;
+/* ---------- controls ---------- */
+$('play').onclick = () => { snd.start(); snd.chuff(0.35); start(); };
+document.querySelectorAll('.card[data-i]').forEach((el) => { el.onclick = () => playCard(+el.dataset.i); });
+$('track').onclick = startTrack; $('back').onclick = backToTrail; $('auto').onclick = () => { autoWalk = true; };
+function closeAsk() { if ($('ask').open) $('ask').close(); factOpen = false; }
+function closeFact() {
+  if ($('fact').open) $('fact').close();
+  if (me.job?.kind === 'read') { factOpen = false; me.m.sniff = false; me.job = { kind: 'home' }; }
 }
-const TILE_Y = 0.98;
-const players = [
-  { name: 'You', css: '#ff3355', tiger: true }, { name: 'Asha', css: '#2f86f5' }, { name: 'Kofi', css: '#f2f2f2' },
-].map((p, i) => {
-  const mesh = p.tiger ? makeTiger('bengal', 11) : piece(p.css);
-  if (p.tiger) mesh.scale.setScalar(0.62);
-  scene.add(mesh);
-  return { ...p, mesh, off: i, tile: 0, walkT: 0 };
-});
-const me = players[0];
-const spot = (p, k) => { const a = p.off * 2.1, r = p.tiger ? 0 : 0.9; return [tiles[k].x + Math.cos(a) * r, tiles[k].z + Math.sin(a) * r]; };
-function placePiece(p, x, z, y = TILE_Y) { p.mesh.position.set(x, y, z); }
-players.forEach((p) => { const [x, z] = spot(p, 0); placePiece(p, x, z); });
-me.mesh.rotation.y = 0;
+$('askok').onclick = closeAsk; $('ask').onclose = closeAsk;
+$('factok').onclick = closeFact; $('fact').onclose = closeFact;
+$('ask').oncancel = (e) => { if ($('askok').hidden) e.preventDefault(); }; // answer first
+$('weather').onclick = () => { const z = zoneOf(G.players[0]), Z = ZONES[z]; toast(Z[R.weather(G, z)].why, 5); };
+$('book').onclick = () => openJournal(0); $('jclose').onclick = () => $('journal').close();
+$('again').onclick = () => { $('journal').close(); start(); };
+let muted = false;
+$('mute').onclick = () => { muted = !muted; snd.setMuted(muted); $('mute').textContent = muted ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-pressed', muted); };
 
-/* ---------- wild tigers, each in its own habitat, close to the trail ---------- */
-const tigers = [
-  { t: makeTiger('bengal', 3), cx: -96, r: 4.5, speed: 0.06, zone: 0 },
-  { t: makeTiger('sumatran', 5), cx: -62, r: 5, speed: 0.05, zone: 1 },
-  { t: makeTiger('bengal', 7), cx: -8, r: 5, speed: 0.05, zone: 2 },
-  { t: makeTiger('amur', 9), cx: 78, r: 5, speed: 0.05, zone: 3 },
-];
-tigers.forEach((T, i) => { T.cz = pathZ(T.cx) + (i % 2 ? -8.5 : 8.5); scene.add(T.t); });
-const MEET = [
-  'A Bengal tiger in the Sundarbans. These tigers swim well and cross tidal rivers.',
-  'A Sumatran tiger: the smallest living tiger, with close, dark stripes.',
-  'A Bengal tiger in tall grass. Its stripes hide it in the grass.',
-  'An Amur tiger: paler, with long, thick winter fur.',
-];
-
-/* ---------- UI ---------- */
-const $ = (id) => document.getElementById(id);
-let mode = 'play', tourT = 0, current = -1, moving = null, turn = 0, aiWait = 0, met = -1, toastT = 0;
-function showZone(i) {
-  if (i === current) return;
-  current = i;
-  const Z = ZONES[i];
-  $('zname').textContent = Z.name; $('zwhere').textContent = Z.where;
-  $('ztiger').textContent = Z.tiger; $('zclimate').textContent = Z.climate;
-  $('ztemp').textContent = Z.temp; $('zrain').textContent = Z.rain; $('zlife').textContent = Z.life;
-  $('zone').dataset.z = Z.id;
-}
-function toast(text) { $('toast').textContent = text; $('toast').hidden = false; toastT = 4.5; }
-function nextTileOfColor(from, c) { for (let k = from + 1; k < tiles.length; k++) if (tiles[k].color === c) return k; return tiles.length - 1; }
-function drawCard() {
-  if (moving) return;
-  const p = players[turn];
-  // walking away from the trail: go back to your space first, then play the card
-  if (p.tiger && (mode === 'walk' || home)) { if (mode === 'walk') setMode('play'); pending = true; return; }
-  const c = Math.floor(R() * 5), dbl = R() < 0.25;
-  let to = nextTileOfColor(p.tile, c); if (dbl) to = nextTileOfColor(to, c);
-  $('card').style.setProperty('--c', COLORS[c].css);
-  $('card').dataset.dbl = dbl ? '1' : '0';
-  $('cardname').textContent = (dbl ? 'Double ' : '') + COLORS[c].name;
-  $('card').hidden = false;
-  $('who').textContent = `${p.name}: walk to the next ${dbl ? 'two ' : ''}${COLORS[c].name.toLowerCase()} space${dbl ? 's' : ''}`;
-  moving = { p, from: p.tile, to, t: 0 };
-}
-// walk mode: you steer your tiger anywhere; it walks back to its space for the next card
-let home = null, pending = false;
-function setMode(m) {
-  if (m === 'play' && mode === 'walk') home = true;
-  mode = m;
-  document.body.dataset.mode = m;
-  $('walk').textContent = m === 'walk' ? 'Back to the trail' : 'Walk the tiger';
-  $('help').textContent = m === 'walk' ? (matchMedia('(pointer:coarse)').matches ? 'Use the stick to walk. Drag the world to look around.' : 'WASD or arrow keys walk. Drag to look around.') : 'Drag to look around. Scroll or pinch to zoom.';
-}
-$('draw').onclick = () => { if (turn === 0) drawCard(); };
-$('walk').onclick = () => setMode(mode === 'walk' ? 'play' : 'walk');
-$('tour').onclick = () => setMode(mode === 'tour' ? 'play' : 'tour');
-$('zone').onclick = () => $('zone').classList.toggle('open');
-const keys = {};
+const keys = {}, dialogOpen = () => !!document.querySelector('dialog[open]');
 addEventListener('keydown', (e) => {
+  if (dialogOpen() || phase === 'title') return;
   keys[e.code] = true;
-  if (e.code === 'Space') { e.preventDefault(); $('draw').click(); }
-  if (/^(Arrow|Key[WASD])/.test(e.code) && mode !== 'walk' && !moving) setMode('walk');
+  if (e.code === 'Digit1' || e.code === 'Digit2') playCard(+e.code.slice(-1) - 1);
+  if (e.code === 'Digit3') startTrack();
+  if (e.code === 'Escape') backToTrail();
+  if (/^(Arrow|Key[WASD])/.test(e.code) && phase === 'choose') freeWalk();
 });
-addEventListener('keyup', (e) => { keys[e.code] = false; });
-// touch stick
+addEventListener('keyup', (e) => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+// you can walk at any time in your turn; with no signs left here it is just a walk
+function freeWalk() { if (goal) startTrack(); else if (phase === 'choose') { hideMarks(); setPhase('track'); say('A free walk. Go back to the trail to play a card.'); } me.job = null; }
 const stick = { x: 0, y: 0, id: null };
 {
   const el = $('stick'), knob = el.firstElementChild;
   const set = (e) => {
-    const r = el.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), m = r.width / 2;
-    const l = Math.min(1, Math.hypot(dx, dy) / m), a = Math.atan2(dy, dx);
-    stick.x = Math.cos(a) * l; stick.y = Math.sin(a) * l;
-    knob.style.transform = `translate(${stick.x * m * 0.6}px,${stick.y * m * 0.6}px)`;
+    const r = el.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), m = r.width / 2, l = Math.min(1, Math.hypot(dx, dy) / m), a = Math.atan2(dy, dx);
+    stick.x = Math.cos(a) * l; stick.y = Math.sin(a) * l; knob.style.transform = `translate(${stick.x * m * 0.6}px,${stick.y * m * 0.6}px)`;
   };
-  el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); stick.id = e.pointerId; el.setPointerCapture(e.pointerId); set(e); });
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); stick.id = e.pointerId; el.setPointerCapture(e.pointerId); set(e); });
   el.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) set(e); });
   const end = () => { stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 }
+// tap or click the ground to walk there; a drag looks around
+let press = null, lookT = 0;
+const ray = new THREE.Raycaster();
+canvas.addEventListener('pointerdown', (e) => { press = { x: e.clientX, y: e.clientY, t: performance.now() }; lookT = 3; });
+canvas.addEventListener('pointermove', (e) => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) lookT = 3; });
+canvas.addEventListener('wheel', () => { lookT = 3; }, { passive: true });
+canvas.addEventListener('pointerup', (e) => {
+  const tap = press && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8 && performance.now() - press.t < 400; press = null;
+  if (!tap || (phase !== 'choose' && phase !== 'track')) return;
+  ray.setFromCamera({ x: (e.clientX / canvas.clientWidth) * 2 - 1, y: 1 - (e.clientY / canvas.clientHeight) * 2 }, camera);
+  const o = ray.ray.origin, d = ray.ray.direction;
+  for (let s = 1; s < 70; s += 0.4) {
+    const x = o.x + d.x * s, z = o.z + d.z * s;
+    if (o.y + d.y * s <= height(x, z)) { if (phase === 'choose') freeWalk(); clickTo = { x, z }; autoWalk = false; lookT = 0; return; }
+  }
+});
 
-/* ---------- loop ---------- */
+/* ---------- each frame ---------- */
+const fwd = new THREE.Vector3(), side = new THREE.Vector3(), aim = new THREE.Vector3(), sph = new THREE.Spherical(), off = new THREE.Vector3();
+let camYaw = 0, tourT = 0;
+function moveMe(dt) {
+  const j = me.job;
+  if (phase === 'track') {
+    const ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x, iz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + stick.y, l = Math.hypot(ix, iz);
+    if (l > 0.12) {
+      autoWalk = false; clickTo = null;
+      camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); side.crossVectors(fwd, camera.up).normalize();
+      const mx = side.x * ix - fwd.x * iz, mz = side.z * ix - fwd.z * iz, fast = keys.ShiftLeft || keys.ShiftRight ? RUN : TROT;
+      drive(me.m, dt, Math.atan2(-mz, mx), l < 0.75 ? WALK * (l / 0.75) : fast);
+    } else if (autoWalk && goal) seek(me.m, dt, goal.x, goal.z, TROT, true);
+    else if (clickTo) { if (seek(me.m, dt, clickTo.x, clickTo.z, TROT, true)) clickTo = null; } else drive(me.m, dt, me.m.heading, 0);
+    if (goal && Math.hypot(goal.x - me.t.position.x, goal.z - me.t.position.z) < 1.5) foundSign();
+    return;
+  }
+  if (!j || j.kind === 'read') drive(me.m, dt, me.m.heading, 0); else runJob(me, dt);
+}
+function runJob(a, dt) {
+  const j = a.job, P = a.t.position, p = G.players[a.i]; j.t = (j.t || 0) + dt;
+  if (j.kind === 'walk') {
+    if (j.t < j.delay) { drive(a.m, dt, a.m.heading, 0); return; }
+    const last = j.k >= j.res.to, [x, z] = spotOf(a, j.k), left = (j.res.to - j.k) * 3.9 + Math.hypot(x - P.x, z - P.z);
+    const done = seek(a.m, dt, x, z, left > 9 ? RUN : TROT, last);
+    if (done || (last && j.t > 40)) arrive(a); else if (!last && Math.hypot(x - P.x, z - P.z) < 1.5) j.k++;
+  } else if (j.kind === 'sign') {
+    if (j.wait) { drive(a.m, dt, a.m.heading, 0); if ((j.wait -= dt) <= 0) { a.m.sniff = false; a.job = { kind: 'home' }; } return; }
+    seek(a.m, dt, j.at.x, j.at.z, TROT, true);
+    if (Math.hypot(j.at.x - P.x, j.at.z - P.z) < 1.2 || j.t > 14) { j.wait = 1.4; a.m.sniff = true; gain(a, j.res.points); }
+  } else if (j.kind === 'home') {
+    const [x, z] = spotOf(a, p.tile);
+    if (seek(a.m, dt, x, z, Math.hypot(x - P.x, z - P.z) > 7 ? RUN : TROT, true) || j.t > 22) a.job = null;
+  }
+}
+// is a rival between the camera and you?
+function blocks(p) {
+  off.copy(me.t.position).sub(camera.position); fwd.copy(p).sub(camera.position);
+  const k = fwd.dot(off) / off.lengthSq();
+  return k > 0 && k < 0.95 && fwd.addScaledVector(off, -k).length() < 1.5;
+}
+function tick(dt) {
+  for (let i = timers.length - 1; i >= 0; i--) if ((timers[i].s -= dt) <= 0) timers.splice(i, 1)[0].fn();
+  const t = (window.__t = (window.__t || 0) + dt);
+  if (toastT > 0 && (toastT -= dt) <= 0) $('toast').hidden = true;
+  if (placeT > 0 && (placeT -= dt) <= 0) $('place').classList.remove('on');
+
+  // wild tigers follow a point on a loop, and stop now and then to look around, or at you
+  wild.forEach((w, i) => {
+    const P = w.t.position, cx = w.cx + Math.cos(w.a) * 6, cz = w.cz + Math.sin(w.a) * 3, d = me.t.position.distanceTo(P);
+    if (Math.hypot(cx - P.x, cz - P.z) < 2.2) w.a += dt * 0.3;
+    if ((w.pause -= dt) <= 0) { w.rest = 3 + (i % 3); w.pause = 11 + i * 2.3; }
+    w.t.visible = camera.position.distanceTo(P) < 70;
+    if (d < 7 && phase !== 'title') {
+      w.rest = Math.max(w.rest, 0.5); w.m.look = clamp(wrapA(Math.atan2(-(me.t.position.z - P.z), me.t.position.x - P.x) - w.m.heading), -0.9, 0.9);
+      if (!w.met) { w.met = true; toast(MEET[i], 6); snd.chuff(0.25); }
+    } else w.m.look = undefined;
+    if (w.rest > 0) { w.rest -= dt; drive(w.m, dt, w.m.heading, 0); } else seek(w.m, dt, cx, cz, 1.35, false, 0.8);
+  });
+
+  if (phase === 'title') { actors.forEach((a) => drive(a.m, dt, a.m.heading, 0)); } else {
+    moveMe(dt);
+    actors.slice(1).forEach((a) => (a.job ? runJob(a, dt) : drive(a.m, dt, a.m.heading, 0)));
+    if (phase === 'resolve') { if (!factOpen && actors.every((a) => !a.job)) { if ((settle += dt) > 0.45) { settle = 0; endRound(); } } else settle = 0; }
+  }
+  actors.forEach((a) => { a.ring.position.set(a.t.position.x, a.t.position.y + 0.04, a.t.position.z); const close = a.i > 0 && (camera.position.distanceTo(a.t.position) < (phase === 'track' ? 5.5 : 4) || (phase === 'track' && blocks(a.t.position))); a.t.visible = !close; a.ring.visible = !close && !a.m.swim && phase !== 'title' && a.i > 0; });
+
+  // the scent: gold dust that drifts from the tiger to the sign
+  sign.visible = !!goal; scent.visible = !!goal && (phase === 'track' || phase === 'choose');
+  if (goal) {
+    halo.material.opacity = 0.45 + 0.3 * Math.sin(t * 3);
+    const p = scentG.attributes.position, a = me.t.position;
+    for (let i = 0; i < SC; i++) {
+      const f = (i / SC + t * 0.07) % 1, x = a.x + (goal.x - a.x) * f, z = a.z + (goal.z - a.z) * f, w = Math.sin(f * 9 + t) * 0.5 * Math.sin(f * Math.PI);
+      p.setXYZ(i, x + w, Math.max(height(x, z), world.waterY()) + 0.35 + 0.3 * Math.sin(i * 1.7 + t * 1.5), z + w);
+    }
+    p.needsUpdate = true; scent.material.opacity = phase === 'track' ? 0.95 : 0.4;
+  }
+  marks.forEach((m, i) => { m.mat.opacity = 0.2 + 0.08 * Math.sin(t * 2.5 + i * 2); });
+
+  /* camera */
+  const tall = canvas.clientHeight > canvas.clientWidth, P = me.t.position;
+  if (Q.has('look')) {
+    const T = wild[+Q.get('look')].t.position; controls.target.set(T.x, T.y + 0.8, T.z); camera.position.set(T.x + 4.4, T.y + 1.7, T.z + 3.6); camera.lookAt(controls.target);
+  } else if (phase === 'title') {
+    tourT += dt; const x = -100 + ((tourT * 2.4 + 25) % 200), z = zoneAt(x + 8);
+    aim.set(x + 12, 2.2, pathZ(x + 12)); off.set(x, Math.max(3.2, height(x, pathZ(x) + 3) + 2.6), pathZ(x) + 2.5);
+    if (tourT < 0.2 || camera.position.distanceTo(off) > 30) { camera.position.copy(off); controls.target.copy(aim); }
+    camera.position.lerp(off, ease(1.2, dt)); controls.target.lerp(aim, ease(1.2, dt)); camera.lookAt(controls.target);
+    if (z !== tourZ) { tourZ = z; world.setMood(z, 'travel', tourT < 0.2); }
+  } else {
+    lookT -= dt;
+    const choosing = phase === 'choose' && !me.job, reading = phase === 'over' || (phase === 'resolve' && factOpen), s = spots[G.players[0].tile];
+    aim.set(P.x, P.y + 0.9, P.z);
+    if (choosing) { aim.x += Math.cos(s.dir) * 4.5; aim.z -= Math.sin(s.dir) * 4.5; }
+    controls.target.lerp(aim, ease(4.5, dt)); camera.position.add(off.copy(controls.target).sub(lastT)); 
+    controls.update();
+    if (lookT <= 0) { // glide back behind the tiger; show its face while you read
+      let yaw = choosing ? s.dir + Math.PI + 0.12 : reading ? me.m.heading + (phase === 'over' ? 0.12 : 0.75) : me.m.heading + Math.PI + 0.25;
+      if (phase === 'track' && me.m.speed < 0.2) yaw = goal ? Math.atan2(-(goal.z - P.z), goal.x - P.x) + Math.PI + 0.15 : camYaw;
+      camYaw = wrapA(camYaw + wrapA(yaw - camYaw) * ease(reading ? 1.6 : 1.3, dt));
+      const dist = (choosing ? 11.5 : reading ? 5 : 7.2) * (tall ? 1.3 : 1), pol = choosing ? 1.33 : reading ? 1.38 : 1.3;
+      sph.setFromVector3(off.copy(camera.position).sub(controls.target));
+      const wantT = Math.atan2(Math.cos(camYaw), -Math.sin(camYaw));
+      sph.theta += wrapA(wantT - sph.theta) * ease(2.6, dt); sph.phi += (pol - sph.phi) * ease(1.8, dt); sph.radius += (dist - sph.radius) * ease(1.6, dt);
+      camera.position.copy(controls.target).add(off.setFromSpherical(sph));
+    } else camYaw = Math.atan2(-(camera.position.z - controls.target.z), camera.position.x - controls.target.x);
+    const floor = Math.max(height(camera.position.x, camera.position.z), world.waterY()) + 0.8;
+    if (camera.position.y < floor) camera.position.y = floor;
+    camera.lookAt(controls.target);
+  }
+  lastT.copy(controls.target);
+  camera.updateMatrixWorld();
+  world.update(dt, phase === 'title' ? controls.target : aim.set(P.x, P.y + 0.6, P.z));
+  drawTags(dt); snd.update(dt);
+}
+let settle = 0, tourZ = -1, games = 0;
+const lastT = new THREE.Vector3();
+
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(quality); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = h > w ? 56 : 46;
+  camera.setViewOffset(w, h, 0, h * 0.07, w, h); // keep the tiger above the cards
+  camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
-const clock = new THREE.Clock();
-camera.position.set(tiles[0].x - 9, 9, tiles[0].z + 6); controls.target.set(tiles[0].x, 1, tiles[0].z);
-const Q = new URLSearchParams(location.search);
-if (Q.get('look')) { mode = 'look'; window.__lookAt = +Q.get('look'); }
-setMode(mode);
-const tv = new THREE.Vector3(), fwd = new THREE.Vector3(), side = new THREE.Vector3(), lastTarget = new THREE.Vector3().copy(controls.target);
-const wrapA = (x) => { while (x > Math.PI) x -= Math.PI * 2; while (x < -Math.PI) x += Math.PI * 2; return x; };
-const ease = (rate, dt) => 1 - Math.exp(-rate * dt); // frame-rate independent smoothing
 
-/* ---------- locomotion: one controller for every tiger ----------
-   A tiger turns at a limited rate, slows down for sharp turns, speeds up and slows down
-   smoothly, and only moves forward (never sideways). Its legs are driven by the distance it
-   really moves, so the feet stay planted. */
-const WALK = 1.05, TROT = 1.8; // world units a second (your tiger is 0.62 size)
-function mover(mesh, heading = 0) { return { mesh, heading, speed: 0, turn: 0, y: mesh.position.y, pitch: 0, swim: false }; }
-function drive(m, dt, wantHeading, wantSpeed, opts = {}) {
-  const err = wrapA(wantHeading - m.heading);
-  const maxTurn = opts.maxTurn || 1.8;
-  const wantTurn = Math.max(-maxTurn, Math.min(maxTurn, err * 2.6));
-  m.turn += (wantTurn - m.turn) * ease(5, dt);
-  m.heading = wrapA(m.heading + m.turn * dt);
-  // sharp turn: slow down and turn on the spot, like a big cat
-  const align = Math.max(0, Math.cos(Math.min(Math.PI, Math.abs(err) * 1.3)));
-  const target = wantSpeed * (0.15 + 0.85 * align) * (m.swim ? 0.55 : 1);
-  m.speed += (target - m.speed) * ease(target > m.speed ? 1.8 : 3.2, dt);
-  if (m.speed < 0.003) m.speed = 0;
-  const P = m.mesh.position, fx = Math.cos(m.heading), fz = -Math.sin(m.heading);
-  const nx = Math.max(-118, Math.min(118, P.x + fx * m.speed * dt)), nz = Math.max(-58, Math.min(58, P.z + fz * m.speed * dt));
-  if (height(nx, nz) < 9 || opts.trail) { P.x = nx; P.z = nz; } else m.speed *= 0.5;
-  m.mesh.rotation.y = m.heading;
-  // ground: on the trail spaces, on land following the slope, or swimming
-  let gy, pitch = 0;
-  if (opts.trail) { gy = TILE_Y; m.swim = false; }
-  else {
-    const h = height(P.x, P.z);
-    m.swim = h < 0.05;
-    if (m.swim) gy = -0.5;
-    else { gy = h; pitch = Math.atan2(height(P.x + fx, P.z + fz) - height(P.x - fx, P.z - fz), 2); }
-  }
-  m.y += (gy - m.y) * ease(8, dt);
-  P.y = m.y;
-  m.mesh.userData.update(dt, m.speed, m.turn, m.swim, Math.max(-0.4, Math.min(0.4, pitch)));
+// keep it smooth: draw fewer pixels when the device is slow
+let slow = 0, frames = 0;
+function watch(ms) {
+  if (++frames < 30 || ms > 250) return;
+  slow += ((ms > 26 ? 1 : 0) - slow) * 0.03;
+  if (slow > 0.7 && quality > 0.8) { quality = Math.max(0.8, quality * 0.8); slow = 0; frames = 0; resize(); if (quality < 1.1 && world.light.shadow.mapSize.x > 1024) { world.light.shadow.mapSize.set(1024, 1024); world.light.shadow.map?.dispose(); world.light.shadow.map = null; } }
 }
-// steer toward a point: arrive gently at the last one; returns true when stopped there
-function seek(m, dt, x, z, speed, last, opts) {
-  const P = m.mesh.position, dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz);
-  const want = last ? Math.min(speed, d * 1.4) : speed;
-  drive(m, dt, d > 0.05 ? Math.atan2(-dz, dx) : m.heading, d > 0.05 ? want : 0, opts);
-  return last && d < 0.12;
-}
-const myMove = mover(me.mesh, 0);
-function arrive(p) {
-  p.tile = moving.to;
-  if (!p.tiger) { const [x, z] = spot(p, moving.to); placePiece(p, x, z); }
-  const sp2 = tiles[moving.to].special;
-  if (sp2 === 'tiger') toast(`${p.name} landed on a tiger space: a ${ZONES[zoneAt(tiles[moving.to].x)].tiger} card!`);
-  if (sp2 === 'end') toast(`${p.name} reached the tiger sanctuary!`);
-  moving = null; turn = (turn + 1) % players.length; aiWait = 1.1;
-  $('turn').textContent = turn === 0 ? 'Your turn' : `${players[turn].name}'s turn`;
-  $('draw').disabled = turn !== 0;
-}
-const onTrailAt = (x, z) => Math.abs(z - pathZ(x)) < 2.2;
-window.__step = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) tick(dt); renderer.render(scene, camera); };
-
-// wild tigers: each walks a loop by following a point ahead of it, and stops now and then to look around
-tigers.forEach((T, i) => {
-  T.a = i; T.pause = 6 + i * 3; T.rest = 0;
-  T.m = mover(T.t, 0);
-  T.t.position.set(T.cx + T.r, height(T.cx + T.r, T.cz), T.cz); T.m.y = T.t.position.y;
-});
-function tick(dt) {
-  const t = (window.__t = (window.__t || 0) + dt);
-  wind.value = t;
-  for (let i = 0; i < wpos.count; i++) { const x = wbase[i * 3], z = wbase[i * 3 + 2]; wpos.setY(i, Math.sin(x * 0.4 + t * 1.2) * 0.05 + Math.cos(z * 0.5 + t) * 0.05); }
-  wpos.needsUpdate = true; waterGeo.computeVertexNormals();
-  const sp = flakes.attributes.position;
-  for (let i = 0; i < sp.count; i++) { let y = sp.getY(i) - dt * 1.6; if (y < 0) y += 30; sp.setY(i, y); sp.setX(i, sp.getX(i) + Math.sin(t + i) * dt * 0.3); }
-  sp.needsUpdate = true;
-  tigers.forEach((T, i) => {
-    const P = T.t.position, cx = T.cx + Math.cos(T.a) * T.r, cz = T.cz + Math.sin(T.a) * T.r * 0.6;
-    if (Math.hypot(cx - P.x, cz - P.z) < 1.8) T.a += dt * 0.25; // move the point on when the tiger is close
-    if ((T.pause -= dt) <= 0) { T.rest = 2.5 + (i % 3); T.pause = 10 + i * 2.3; }
-    if (T.rest > 0) { T.rest -= dt; drive(T.m, dt, T.m.heading, 0); }
-    else seek(T.m, dt, cx, cz, 1.25, false, { maxTurn: 0.7 });
-    // meet a wild tiger when your tiger walks near it
-    if (i !== met && me.mesh.position.distanceTo(P) < 6) { met = i; toast(MEET[i]); }
-  });
-  if (toastT > 0 && (toastT -= dt) <= 0) $('toast').hidden = true;
-
-  // your tiger
-  if (moving && moving.p.tiger) {
-    // walk the trail from space to space, and stop gently on the last one
-    const k = moving.k ?? (moving.k = moving.from + 1);
-    const [x, z] = spot(me, k), last = k >= moving.to;
-    if (seek(myMove, dt, x, z, TROT, last, { trail: true }) || (!last && Math.hypot(x - me.mesh.position.x, z - me.mesh.position.z) < 0.9)) {
-      if (last) arrive(me); else moving.k = k + 1;
-    }
-  } else if (home) {
-    const [x, z] = spot(me, me.tile);
-    if (seek(myMove, dt, x, z, TROT, true, { trail: onTrailAt(me.mesh.position.x, me.mesh.position.z) && Math.hypot(x - me.mesh.position.x, z - me.mesh.position.z) < 3 })) {
-      home = null; if (pending) { pending = false; drawCard(); }
-    }
-  } else if (mode === 'walk') {
-    const ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
-    const iz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + stick.y;
-    const l = Math.hypot(ix, iz);
-    const onTrail = onTrailAt(me.mesh.position.x, me.mesh.position.z) && Math.abs(me.mesh.position.z - pathZ(me.mesh.position.x)) < 1.6;
-    if (l > 0.12) {
-      camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize(); side.crossVectors(fwd, camera.up).normalize();
-      const mx = side.x * ix - fwd.x * iz, mz = side.z * ix - fwd.z * iz;
-      drive(myMove, dt, Math.atan2(-mz, mx), (keys.ShiftLeft ? TROT : WALK) * Math.min(1, l), { trail: onTrail });
-    } else drive(myMove, dt, myMove.heading, 0, { trail: onTrail });
-  } else drive(myMove, dt, myMove.heading, 0, { trail: true });
-
-  // the rivals' pieces hop from space to space
-  if (moving && !moving.p.tiger) {
-    const p = moving.p;
-    moving.t += dt * 3.2;
-    const k = Math.floor(moving.t), from = moving.from + k;
-    if (from >= moving.to) arrive(p);
-    else {
-      const f = moving.t - k, [ax, az] = spot(p, from), [bx, bz] = spot(p, from + 1);
-      placePiece(p, ax + (bx - ax) * f, az + (bz - az) * f, TILE_Y + Math.sin(f * Math.PI) * 1.2);
-    }
-  } else if (!moving && !home && turn !== 0 && (aiWait -= dt) <= 0) drawCard();
-
-  // camera
-  if (mode === 'look') {
-    const T = tigers[window.__lookAt].t.position;
-    controls.target.copy(T).add(new THREE.Vector3(0, 1, 0));
-    camera.position.copy(T).add(new THREE.Vector3(3.2, 2.2, 4.2));
-  } else if (mode === 'tour') {
-    tourT += dt * 4;
-    const x = -105 + (tourT % 215);
-    tv.set(x, 1.5, pathZ(x));
-    controls.target.lerp(tv, 0.05);
-    camera.position.lerp(tv.clone().add(new THREE.Vector3(-10, 18, 18)), 0.03);
-  } else {
-    const focus = moving ? moving.p.mesh.position : me.mesh.position;
-    tv.copy(focus); tv.y += 1;
-    // move the camera with the target, so the view follows like a chase camera
-    const d = tv.clone().sub(controls.target).multiplyScalar(ease(4, dt));
-    controls.target.add(d); camera.position.add(d);
-    const dist = camera.position.distanceTo(controls.target);
-    if (dist > 30) camera.position.lerp(controls.target, ease(1, dt));
-  }
-  controls.update();
-  showZone(zoneAt(mode === 'walk' ? me.mesh.position.x : controls.target.x));
-  light.position.copy(controls.target).addScaledVector(sun, 120); light.target.position.copy(controls.target);
-  scene.fog.color.set(current === 3 ? '#c8d6e2' : current === 0 ? '#9fb8ac' : '#a9c4c0');
-}
-let stopped = Q.has('still');
-function frame() {
-  if (!stopped) { tick(Math.min(0.05, clock.getDelta())); renderer.render(scene, camera); }
+actors.forEach((a) => { const [x, z] = spotOf(a, 0); a.t.position.set(x, FLAT + TOP, z); a.m.y = FLAT + TOP; a.m.heading = spots[0].dir; });
+let prev = performance.now();
+function frame(now) {
+  const ms = now - prev; prev = now;
+  if (!Q.has('still')) { watch(ms); tick(Math.min(0.05, ms / 1000)); renderer.render(scene, camera); }
   requestAnimationFrame(frame);
 }
-showZone(0);
+// for tests: run time by hand
+window.__step = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) tick(dt); };
+window.__pathZ = pathZ; window.__dir = (x) => Math.atan2(-(pathZ(x + 0.1) - pathZ(x - 0.1)), 0.2);
+window.__render = () => renderer.render(scene, camera);
+window.__game = { get G() { return G; }, get phase() { return phase; }, get goal() { return goal; }, get jobs() { return actors.map((a) => a.job && a.job.kind); }, me, actors, drive, playCard, startTrack, warp(k) { G.players[0].tile = k; actors.forEach((a) => { const [x, z] = spotOf(a, k); a.t.position.set(x, 1, z); a.m.heading = spots[k].dir; a.job = null; }); camYaw = spots[k].dir + Math.PI; beginRound(); }, info: () => renderer.info.render };
+tick(0.016);
 requestAnimationFrame(frame);
 window.__ready = true;
-window.__me = me.mesh; window.__myMove = myMove; window.__drive = drive; window.__camera = camera; window.__render = () => renderer.render(scene, camera); window.__pathZ = pathZ; window.__height = height;
