@@ -52,4 +52,5 @@ What is far away has simpler shapes. A phone draws 400,000 triangles or fewer, a
 ## Changes
 
 - The first version on the platform. The rules, the facts and the look are the same as before. New: stars, badges, best runs,
-  a pause screen, a game that stays when you close the page, and lighter shapes for what is far away.
+  a pause screen, a game that stays when you close the page, and lighter shapes for what is far away. The best score of the
+  version before it is the first run in the list.
