@@ -1,6 +1,6 @@
 // A sky with a real sun, clouds that drift, and haze that hides the end of the land. It knows nothing about a game.
 import { THREE } from '../platform/3d/view3d.js';
-import { Sky } from './Sky.js';
+import { Sky } from './lib/Sky.js';
 import { time } from './look.js';
 
 function air(sun) {
