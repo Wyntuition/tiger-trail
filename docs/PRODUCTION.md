@@ -19,8 +19,9 @@ families) before we call it "production". From the crab game's checklist, made g
 
 ## 2. Phone and input (Must)
 
-- [x] Landscape phone: no sideways scroll, the canvas uses the width. auto: `phone.layout` **(platform)**
-- [ ] Touch controls work without a keyboard. by hand on a real phone
+- [x] Phone held sideways and upright: the game fills the screen, every button can be reached. auto: `phone.*` **(platform)**
+- [x] Home, how to play and pause work. auto: `screens.*` **(platform)**
+- [x] A finger on each touch control changes the game. auto: `touch.*`. Also play it by hand on a real phone
 - [x] Keyboard controls work on desktop. auto: `boot.keys`, bots
 - [ ] Each scene shows how to play (help line, first-screen hint). by hand
 - [x] Sound on or off is kept after a reload. **(platform)**
@@ -30,7 +31,7 @@ families) before we call it "production". From the crab game's checklist, made g
 
 - [x] A step under 2 ms and a frame under 12 ms. auto: `perf.*`
 - [ ] 60 fps on a mid phone. by hand
-- [x] First load under 1 MB. The platform is about 60 KB.
+- [x] First load under 1 MB. The platform is about 80 KB; the 3D part adds about 2.3 MB before compression (Three.js).
 - [x] Old cached files cannot mix with new ones: `Cache-Control: no-cache` on `/js/*` in `_headers`.
 
 ## 4. Safety and privacy (Must)
@@ -55,7 +56,8 @@ families) before we call it "production". From the crab game's checklist, made g
 - [x] A message if the game cannot start (the help line says so until the game boots). **(platform)**
 - [ ] A version or date shows in the game.
 
-## 7. Fun and fair (Should, by hand)
+## 7. Fun and fair (Should)
 
+- [x] A careful player wins, a player who does not look does worse, a beginner gets time to learn. auto: `players.*`
 - [ ] A person played every scene on a phone and wrote down what was hard or unclear.
 - [ ] Text is large enough on a phone; colours have enough contrast.

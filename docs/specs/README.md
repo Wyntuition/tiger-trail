@@ -7,7 +7,7 @@ QA check `sync.specs` fails when a scene has no spec.
 
 | Scene | Spec |
 |---|---|
-| Hop (starter) | [play.md](play.md) |
+| Tiger Trail | [trail.md](trail.md) |
 
 Things that all scenes share (menu, styles, packs, phone layout) go in [shared.md](shared.md).
 

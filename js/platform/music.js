@@ -6,6 +6,8 @@
    A track is plain data; a track file calls window.music.register({...}). A pack can name a track id.
      music.register(track)      add a track
      music.play('theme')         start or cross-fade to a track (call from a click or key press)
+     music.play('theme', 0, 2.5)  start it 2.5 seconds after its beginning (-1: it begins one second from now)
+     music.seconds               how far the track is, as the player hears it now
      music.stop()                fade out
      music.setVolume(0..1), music.setLayer('lead', false), music.position()
      music.render('theme', secs)  Promise<AudioBuffer> made offline (for tests and WAV export)
@@ -271,13 +273,14 @@ function playEvent(c, bus, tr, e, t) {
   const out = bus.layers[e.layer].g, dur = e.len * 60 / tr.bpm / 4;
   e.notes.forEach((n, k) => fn(c, out, t, e.layer === 'drums' ? n : hz(n), dur, e.vel, k));
 }
-function Session(tr) {
+function Session(tr, from) {
   this.tr = tr; this.c = compile(tr);
   this.bus = makeBus(ctx, fx, tr);
   for (const l in mutedLayers) if (mutedLayers[l]) this.bus.layers[l].g.gain.value = 0;
   const t0 = ctx.currentTime + 0.08;
-  this.bus.out.gain.setValueAtTime(0, t0); this.bus.out.gain.linearRampToValueAtTime(1, t0 + 0.6);
-  this.useIntro = this.c.introLen > 0; this.segStart = t0; this.i = 0; this.marks = [];
+  this.bus.out.gain.setValueAtTime(0, t0); this.bus.out.gain.linearRampToValueAtTime(1, t0 + (from === undefined ? 0.6 : 0.03));
+  this.start = from === undefined ? t0 : ctx.currentTime - from;
+  this.useIntro = this.c.introLen > 0; this.segStart = this.start; this.i = 0; this.marks = [];
   this.pushMarks();
 }
 Session.prototype.seg = function () { return this.useIntro ? { ev: this.c.intro, len: this.c.introLen, mk: this.c.marks[0] } : { ev: this.c.loop, len: this.c.loopLen, mk: this.c.marks[1] }; };
@@ -322,17 +325,20 @@ function ensure() {
   if (ctx.state === 'suspended') ctx.resume();
 }
 
+// the time between "play" and what the player hears (long with wireless headphones)
+const lag = () => (ctx ? ctx.outputLatency || ctx.baseLatency || 0 : 0);
+
 const music = {
   register(tr) { compile(tr); tracks[tr.id] = tr; return this; },
   get tracks() { return Object.values(tracks).map((t) => ({ id: t.id, name: t.name })); },
   get current() { return cur ? cur.tr.id : null; },
   get context() { return ctx; },
-  play(id, fade) {
+  play(id, fade, from) {
     const tr = tracks[id]; if (!tr) throw new Error('no track ' + id);
     ensure();
-    if (cur && cur.tr.id === id) return;
+    if (cur && cur.tr.id === id && from === undefined) return;
     if (cur) { cur.fadeOut(fade == null ? 1.2 : fade); old.push(cur); }
-    cur = new Session(tr);
+    cur = new Session(tr, from === undefined ? from : from + lag());
     if (!timer) loop();
   },
   stop(fade) {
@@ -341,6 +347,7 @@ const music = {
   },
   setVolume(v) { volume = Math.max(0, Math.min(1, v)); if (fx) fx.master.gain.setTargetAtTime(volume, ctx.currentTime, 0.05); },
   get volume() { return volume; },
+  get seconds() { return cur ? ctx.currentTime - lag() - cur.start : null; },
   setLayer(name, on) {
     mutedLayers[name] = !on;
     if (cur) { const L = cur.bus.layers[name]; L.g.gain.setTargetAtTime(on ? L.base : 0, ctx.currentTime, 0.05); }

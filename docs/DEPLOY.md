@@ -24,7 +24,7 @@ set up with Workers Builds (Git integration). No GitHub Actions.
 3. Open the PR's preview link and play the changed scene.
 4. The owner merges. Cloudflare builds `main` and deploys.
 5. **Check the live site:** it loads with no console errors; `curl -sI <url> | grep -i content-security`
-   shows the CSP; play the changed scene on a real phone, sideways; `/guides/` opens.
+   shows the CSP; play the changed scene on a real phone, sideways and upright; `/guides/` opens.
 6. **If it is broken, roll back:** Cloudflare dashboard > Workers > tiger-trail > Deployments > last good version > Rollback.
    Then fix forward with a new PR.
 

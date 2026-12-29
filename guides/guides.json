@@ -1,34 +1,211 @@
 {
  "title": "Tiger Trail: player guide",
- "intro": "How to play Tiger Trail. Pick a game to see its rules, controls and parts.",
+ "intro": "How to play Tiger Trail: the round, the cards, the weather, the signs and the points.",
  "shared": {
-  "name": "Parts that all games share",
-  "text": "Every game here has the same menu, art styles and packs.",
+  "name": "Settings and best games",
+  "text": "On the home screen and on the pause screen.",
   "sections": [
-   { "name": "Settings", "items": [
-     { "name": "Style", "text": "Cartoon, HD low-fi or Pixel. Menu or T key. Looks only, the rules stay the same." },
-     { "name": "Pack", "text": "Colours and words. Pack button or P key." },
-     { "name": "Restart", "text": "Starts the current game again. R key." }
-   ] }
+   {
+    "name": "Settings",
+    "items": [
+     {
+      "name": "Sound",
+      "text": "On or off. Wind, rain, birds and the steps of your tiger are made while you play."
+     },
+     {
+      "name": "Restart",
+      "text": "Starts a new game. On the pause screen. The R key takes you there."
+     },
+     {
+      "name": "Continue",
+      "text": "A game stays when you close the page. Home says Continue for one hour."
+     }
+    ]
+   },
+   {
+    "name": "Best runs",
+    "items": [
+     {
+      "name": "Names",
+      "text": "Type your name on the Best runs screen. Each person has their own badges."
+     },
+     {
+      "name": "Five best",
+      "text": "The game keeps its five best results."
+     }
+    ]
+   }
   ]
  },
  "modes": [
   {
-   "id": "play",
-   "name": "Hop",
-   "genre": "One-button side scroller",
+   "id": "trail",
+   "name": "Tiger Trail",
+   "genre": "Board game in 3D",
    "key": "1",
-   "shots": [],
-   "what": "The hero runs right by itself. You only jump. Get to the flag with at least one heart left.",
-   "goal": { "win": "Reach the flag.", "lose": "Hit three rocks." },
-   "controls": { "desktop": "Space or Up jumps.", "phone": "Tap anywhere to jump." },
-   "sections": [
-    { "name": "Obstacles", "items": [ { "name": "Rocks", "text": "Jump over them. Each hit takes one heart." } ] },
-    { "name": "Pickups", "items": [ { "name": "Coins", "text": "10 points each. Hearts left at the flag give 50 points each." } ] },
-    { "name": "Screen (HUD)", "items": [ { "name": "Top left", "text": "Score and the distance bar." }, { "name": "Top right", "text": "Hearts." } ] }
+   "shots": [
+    [
+     "trail-1.webp",
+     "Play a card: the light shows where it brings you"
+    ],
+    [
+     "trail-2.webp",
+     "Track: follow the gold scent"
+    ],
+    [
+     "trail-3.webp",
+     "A sign of tiger life"
+    ],
+    [
+     "trail-4.webp",
+     "A question on a tiger space"
+    ],
+    [
+     "trail-5.webp",
+     "Malayan rainforest"
+    ],
+    [
+     "trail-6.webp",
+     "Terai grassland"
+    ],
+    [
+     "trail-7.webp",
+     "Amur snow forest"
+    ]
    ],
-   "tips": ["Jump a little before the rock, not on top of it."],
-   "recipe": ["Auto-scroll", "One-button jump with gravity", "Seeded rocks and coins", "Hearts, score, win and lose cards"]
+   "what": "Three tigers walk home on a trail through four real climates. In each round you play a card, or you leave the trail and look for a sign of tiger life. The weather tells you which is better today.",
+   "goal": {
+    "win": "Have the most points when the first tiger is home.",
+    "lose": "Asha or Kofi has more points than you."
+   },
+   "controls": {
+    "desktop": "Click a card, or press 1, 2 or 3. In the wild: arrow keys or WASD, Shift runs, or click the ground. Drag to look round, turn the wheel to come nearer.",
+    "phone": "Tap a card. In the wild: move your left thumb, or tap the ground. Drag on the right side to look round, pinch to come nearer."
+   },
+   "sections": [
+    {
+     "name": "Your turn",
+     "items": [
+      {
+       "name": "Play a card",
+       "text": "You walk to the next space of that colour. A double card goes to the second one. You get a new card."
+      },
+      {
+       "name": "Track",
+       "text": "You leave the trail and find the next sign of this climate. You get points and 2 new cards. Each climate has 3 signs."
+      },
+      {
+       "name": "Follow the scent for me",
+       "text": "Your tiger walks to the sign by itself."
+      },
+      {
+       "name": "The others",
+       "text": "Asha and Kofi play at the same time as you."
+      }
+     ]
+    },
+    {
+     "name": "The weather",
+     "items": [
+      {
+       "name": "Good for walking",
+       "text": "Every card goes 2 spaces more. A gold edge is on your cards."
+      },
+      {
+       "name": "Good for tracking",
+       "text": "A sign is worth 2 points. The gold edge is on Track."
+      },
+      {
+       "name": "Next round",
+       "text": "The weather box says what comes next. Tap it to read why."
+      }
+     ]
+    },
+    {
+     "name": "Points",
+     "items": [
+      {
+       "name": "A sign",
+       "text": "1 point, or 2 points in weather that is good for tracking."
+      },
+      {
+       "name": "A question",
+       "text": "On a space with a paw. A right answer gives 2 points. You always read the reason."
+      },
+      {
+       "name": "Home",
+       "text": "9 points for the first tiger, 6 for the second, 4 for the third. The game ends for everyone when the first tiger is home."
+      }
+     ]
+    },
+    {
+     "name": "Four climates",
+     "items": [
+      {
+       "name": "Sundarbans mangroves",
+       "text": "Hot, wet and tidal. The water rises and falls."
+      },
+      {
+       "name": "Malayan rainforest",
+       "text": "Hot and rainy all year."
+      },
+      {
+       "name": "Terai grassland",
+       "text": "Dry winter, then a big summer monsoon."
+      },
+      {
+       "name": "Amur snow forest",
+       "text": "A long, freezing winter and a short, mild summer."
+      }
+     ]
+    },
+    {
+     "name": "Journal",
+     "items": [
+      {
+       "name": "What you found",
+       "text": "The Journal button shows all signs, the climate of each place, and where each fact comes from."
+      }
+     ]
+    },
+    {
+     "name": "Stars and badges",
+     "items": [
+      {
+       "name": "Stars",
+       "text": "Win. Find 6 signs. Answer 2 questions right."
+      },
+      {
+       "name": "First one home",
+       "text": "Be the first tiger at the gate."
+      },
+      {
+       "name": "Four climates",
+       "text": "Find a sign in each climate in one game."
+      },
+      {
+       "name": "A very good nose",
+       "text": "Find 9 signs in one game."
+      },
+      {
+       "name": "Climate expert",
+       "text": "Answer 3 questions right, and none wrong."
+      }
+     ]
+    }
+   ],
+   "tips": [
+    "Look at the gold edge before you choose.",
+    "A sign also gives you 2 new cards. That helps when both cards go only a short way.",
+    "Being first is worth 9 points, but three signs in the right weather are worth 6."
+   ],
+   "recipe": [
+    "Rounds in which everybody plays at the same time",
+    "Two cards and one other choice: walk, or look for something",
+    "A weather that says which choice is better today",
+    "A world in 3D that the player can walk through",
+    "Questions and facts with their sources"
+   ]
   }
  ]
 }
