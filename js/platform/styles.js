@@ -6,12 +6,13 @@
 
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 let small=null,sx=null;
-// Pixel: the whole frame (HUD too) at 480x270, 6 levels per colour channel with a light ordered dither,
+// Pixel: the whole frame (HUD too) at half size (480x270 for 16:9), 6 levels per colour channel with a light ordered dither,
 // then scaled up with hard edges. Smooth light and glow turn into dithered bands.
-const PW=480,PH=270,LEVELS=5,DITHER=0.45;
-function pixelPost(cv,ctx){
- const W=PW,H=PH;
- if(!small){small=document.createElement('canvas');small.width=W;small.height=H;sx=small.getContext('2d',{willReadFrequently:true})}
+const LEVELS=5,DITHER=0.45;
+function pixelPost(cv,ctx,vw=960,vh=540){
+ const W=Math.round(vw/2),H=Math.round(vh/2);
+ if(!small){small=document.createElement('canvas');sx=small.getContext('2d',{willReadFrequently:true})}
+ if(small.width!==W||small.height!==H){small.width=W;small.height=H}
  sx.imageSmoothingEnabled=true;sx.drawImage(cv,0,0,W,H);
  const img=sx.getImageData(0,0,W,H),d=img.data,step=255/LEVELS;
  for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i+=4){const t=((BAYER[(y&3)*4+(x&3)]+0.5)/16-0.5)*DITHER;
@@ -42,4 +43,6 @@ export const STYLES={
 const ALIAS={hd:'lowfi','hd-lowfi':'lowfi','low-fi':'lowfi',lofi:'lowfi',retro:'pixel','8bit':'pixel',toon:'cartoon'};
 export const DEFAULT_STYLE='cartoon';
 export function styleKey(s){s=String(s||'').toLowerCase();s=ALIAS[s]||s;return STYLES[s]?s:null}
+// for a game that has a look of its own: only these styles are left (styles in js/game.js)
+export function keepStyles(list){for(const k of Object.keys(STYLES))if(!list.includes(k))delete STYLES[k]}
 export function nextStyle(s){const ks=Object.keys(STYLES);return ks[(ks.indexOf(s)+1)%ks.length]}

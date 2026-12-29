@@ -1,63 +1,205 @@
-/* Page shell (from crab-adventures-site style.css). A game sets its colours in its own
-   style.css by changing the variables below; it does not need to touch this file. */
+/* Page shell: the game fills the window, the screens (js/platform/shell.js) are on top of it.
+   A game sets its colours in its own style.css by changing the variables below. */
 :root{color-scheme:dark;
- --bg:#06223a;--ink:#e8f7ff;--muted:#a9d6ea;--title:#ffd166;
- --btn:#ffd166;--btn-ink:#1a1030;--line:#1a1030;--on:#ff5a3c;--on-ink:#fff;
- --nav:#123e70;--nav-ink:#e8f7ff;--focus:#8af0ff;--menu-bg:rgba(6,34,58,.92);
- --font:"Trebuchet MS",system-ui,sans-serif}
+ --bg:#06223a;--ink:#f2faff;--muted:#bfe0ee;--title:#ffd166;
+ --btn:#ffd166;--btn-ink:#1a1030;--on:#ff5a3c;--on-ink:#fff;--focus:#8af0ff;
+ --sheet:rgba(6,20,36,.82);--line:rgba(255,255,255,.2);--soft:rgba(255,255,255,.12);
+ --gold:#ffd257;--good:#8af0ff;--life:#ff5a78;
+ --font:"Trebuchet MS",system-ui,sans-serif;
+ /* the phone's notch and bars; core.js reads this padding to keep the HUD clear of them */
+ padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);overflow-x:clip;-webkit-tap-highlight-color:transparent}
-main{max-width:1240px;margin:0 auto;padding:12px 16px 24px}
-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
-h1{font-size:clamp(22px,4vw,34px);line-height:1.05;margin:0;color:var(--title)}
-.btns{display:flex;gap:8px;flex-wrap:wrap}
-button,a.btn,label.sel{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:12px;border:3px solid var(--line);background:var(--btn);color:var(--btn-ink);cursor:pointer;touch-action:manipulation}
-a.btn{display:inline-flex;align-items:center;text-decoration:none}
-button[aria-pressed=true]{background:var(--on);color:var(--on-ink)}
-button:focus-visible,a.btn:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-nav.btns button{background:var(--nav);color:var(--nav-ink);border-color:var(--focus)}
-nav.btns button[aria-pressed=true]{background:var(--on);color:var(--on-ink);border-color:var(--line)}
-label.sel{display:inline-flex;align-items:center;gap:6px;padding:0 6px 0 14px}
-label.sel select{font:inherit;font-weight:700;min-height:34px;border-radius:8px;border:2px solid var(--line);background:#fff6dc;color:var(--btn-ink);padding:0 6px;cursor:pointer}
+/* a big window of a computer: core.js sets --zoom, so that words and buttons are as easy to read as in a small one */
+.screen,#hud,#page,#bPause,#help,.hint{zoom:var(--zoom,1)}
 [hidden]{display:none!important}
-.frame{position:relative;border-radius:14px;overflow:hidden;border:4px solid var(--line);background:#000;aspect-ratio:16/9;margin:0 auto}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 var(--font);overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;
+ user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+main{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg)}
+.frame{position:relative;overflow:hidden;background:#000;width:min(100vw,calc(100dvh*16/9));aspect-ratio:16/9}
+body[data-fit=fill] .frame,body[data-view=page] .frame{width:100vw;height:100dvh;aspect-ratio:auto}
 canvas{display:block;width:100%;height:100%;touch-action:none}
-p{margin:10px 0 0;color:var(--muted);font-size:15px}
-.hint{display:none;text-align:center;color:var(--muted);font-size:14px;margin:6px 0 0}
-#bMenu{display:none}
+#help{position:fixed;inset:auto 16px 24px;text-align:center;color:#fff;text-shadow:0 1px 6px #000;z-index:6;pointer-events:none}
+/* a 16:9 game on an upright phone */
+.hint{display:none;position:fixed;left:0;right:0;top:24px;text-align:center;color:var(--muted);font-size:15px}
+@media (pointer:coarse) and (orientation:portrait){body[data-fit=wide]:not([data-view=page]) .hint{display:block}}
+
+/* buttons */
+button,a.btn,label.sel{font:inherit;font-weight:700;min-height:44px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;touch-action:manipulation}
+a.btn,label.sel{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+button:focus-visible,a.btn:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+select{font:inherit;font-weight:700;min-height:34px;border-radius:9px;border:0;background:#fff6dc;color:#1a1030;padding:0 6px}
+button.main{background:var(--btn);color:var(--btn-ink);border-color:transparent;min-height:60px;font-size:22px;padding:0 44px}
+#bPause{position:fixed;z-index:3;top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(6,20,36,.5);color:#fff}
+#bPause svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
+body:not([data-screen=""]) #bPause,body:not([data-screen=""]) .touch,body:not([data-screen=""]) .hint{display:none}
+
+/* screens */
+.screen{position:fixed;inset:0;z-index:5;overflow:auto;display:grid;place-items:center;text-align:center;
+ padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+ background:linear-gradient(rgba(6,20,36,.35),rgba(6,20,36,.72))}
+.screen:not(.dim){-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)} /* the score and the board behind it must not mix with the title */
+.screen.dim{background:rgba(6,20,36,.55)}
+.sheet{display:grid;justify-items:center;gap:16px;width:min(620px,100%)}
+.sheet.home{width:min(780px,100%)}
+.sheet.card{width:min(520px,100%);padding:24px;border-radius:24px;background:var(--sheet);border:1px solid var(--line)}
+.sheet.wide{width:min(900px,100%)}
+.own{width:100%}
+.sheet p{margin:0;max-width:46ch;text-wrap:balance}
+.own>p{margin:0 auto}
+.sheet p:empty{display:none}
+h1{margin:0;font-size:clamp(44px,11vw,88px);line-height:1;color:var(--title);text-shadow:0 4px 24px rgba(0,0,0,.45);overflow-wrap:anywhere}
+h2{margin:0;font-size:30px;line-height:1.1;color:var(--title)}
+.tagline{font-size:20px;text-shadow:0 1px 10px rgba(0,0,0,.6)}
+.how{color:var(--ink)}
+.sheet:not(.card) .how{text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.row.small{font-size:15px;padding-top:14px;border-top:1px solid var(--line)}
+/* up to five games in a row (shell.js sets --cols), two on an upright phone. The last row is in the middle */
+.games{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:100%;max-width:max(620px,calc(var(--cols) * 155px))}
+.games button{position:relative;display:grid;align-content:center;justify-items:center;gap:2px;width:calc((100% - (var(--cols) - 1) * 10px) / var(--cols));min-height:64px;overflow:hidden;background:var(--sheet)}
+@media (max-width:640px){.games button{width:calc(50% - 5px)}}
+.games button[aria-pressed=true]{border:2px solid var(--btn)}
+.games small,.levels small{font-weight:500;font-size:13px;line-height:1.2;color:var(--muted)}
+.games small:empty{display:none}
+.games .pic{min-height:128px;align-content:end;justify-items:start;padding:10px 14px;text-align:left}
+.games .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.games .pic:after{content:"";position:absolute;inset:30% 0 0;background:linear-gradient(transparent,rgba(4,12,24,.9))}
+.games .pic b,.games .pic small{position:relative;z-index:1}
+.games .pic b{font-size:20px}.games .pic small{color:var(--gold)}
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:10px;width:100%;max-width:620px}
+.levels button{display:grid;justify-items:center;align-content:center;gap:3px;min-height:84px;padding:8px 6px;background:var(--sheet)}
+.levels b{font-size:22px;line-height:1}
+.levels .next{border:2px solid var(--btn)}
+.levels button:disabled{opacity:.5}
+.levels>button>svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+.stars{display:flex;gap:2px;min-height:16px}
+.stars svg{width:16px;height:16px;fill:rgba(255,255,255,.22)}
+.stars .got{fill:var(--gold)}
+.skills{display:flex;border-radius:14px;border:1px solid var(--line);background:var(--sheet);overflow:hidden}
+.skills button{border:0;border-radius:0;background:transparent;color:var(--muted);padding:0 20px}
+.skills button[aria-pressed=true]{background:var(--soft);color:var(--ink);box-shadow:inset 0 -3px 0 var(--btn)}
+/* "Best runs" (best.js) */
+h3{margin:0 0 4px;font-size:17px;color:var(--title)}
+input{font:inherit;min-height:44px;width:min(190px,50vw);padding:0 14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.1);color:var(--ink);user-select:text;-webkit-user-select:text}
+input::placeholder{color:var(--muted)}
+input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.people button[aria-pressed=true]{border:2px solid var(--btn)}
+.boards,.prizes{display:grid;gap:14px;width:100%;text-align:left}
+.boards ol,.prizes ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;counter-reset:place}
+.boards li{display:grid;grid-template-columns:22px auto 1fr auto;align-items:baseline;gap:10px;counter-increment:place}
+.boards li:before{content:counter(place);color:var(--muted);font-size:14px}
+.boards li:first-child b{color:var(--gold)}
+.boards span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.boards small,.prizes small{color:var(--muted);font-size:14px;line-height:1.25}
+.prizes ul{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.prizes li{display:flex;align-items:center;gap:10px;opacity:.72}
+.prizes li.got{opacity:1}
+.prizes li small{display:block}
+.prizes svg,#hud .badge svg{flex:none;width:30px;height:30px;fill:rgba(255,255,255,.25);fill-rule:evenodd}
+.prizes .got svg,#hud .badge svg{fill:var(--gold)}
+#hud .badge{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--gold);max-width:none}
+.quiet{background:transparent;border-color:transparent;color:var(--muted)}
+@media (max-height:480px){.sheet{gap:10px}.sheet.card{padding:14px 20px}h1{font-size:44px}h2{font-size:24px}.tagline{font-size:17px}button.main{min-height:48px}.games button{min-height:48px}.games .pic{min-height:96px}.sheet p{font-size:15px}.row.small{padding-top:10px}}
 
 /* touch controls: a scene asks for them with touch: {pad: true, buttons: ['TA', 'TB']} */
-.touch{display:none;justify-content:space-between;align-items:flex-end;gap:16px;padding:12px 4px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
-.pad{position:relative;width:168px;height:84px;border-radius:42px;background:rgba(255,209,102,.18);border:3px solid rgba(255,209,102,.7);touch-action:none;visibility:hidden}
-.pad span{position:absolute;top:50%;transform:translateY(-50%);font-size:28px;color:var(--btn);pointer-events:none}
+.touch{display:none;position:fixed;inset:auto 0 0 0;z-index:2;justify-content:space-between;align-items:flex-end;gap:16px;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;
+ padding:0 max(18px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px))}
+.pad{position:relative;width:168px;height:84px;border-radius:42px;background:rgba(255,209,102,.18);border:3px solid rgba(255,209,102,.7);touch-action:none;visibility:hidden;opacity:.7}
+.pad span{position:absolute;top:50%;transform:translateY(-50%);font-size:28px;color:#ffd166;pointer-events:none}
 .pad span:first-child{left:22px}.pad span:last-child{right:22px}
-.pad.l span:first-child,.pad.r span:last-child{color:#fff;text-shadow:0 0 10px var(--btn)}
+.pad.l span:first-child,.pad.r span:last-child{color:#fff;text-shadow:0 0 10px #ffd166}
 .acts{display:flex;gap:14px;align-items:flex-end}
-[data-hold]{width:88px;height:88px;border-radius:50%;background:rgba(138,240,255,.25);border:3px solid var(--focus);color:#fff;font-size:28px;display:none;place-items:center;touch-action:none}
+[data-hold]{width:84px;height:84px;border-radius:50%;background:rgba(138,240,255,.25);border:3px solid var(--focus);color:#fff;font-size:28px;display:none;place-items:center;touch-action:none;opacity:.7}
+[data-hold].word{font-size:17px;font-weight:700}
 [data-hold].on{background:rgba(138,240,255,.6)}
-body.t-pad .pad{visibility:visible}
-body.t-TA [data-hold=TA],body.t-TB [data-hold=TB]{display:grid}
-
+body.t-pad .pad{visibility:visible;pointer-events:auto}
+[data-hold].show{display:grid;pointer-events:auto}
+/* the stick of touch: {stick: true}: it comes up where the thumb comes down (hand.js) */
+.stick{position:fixed;z-index:2;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(255,255,255,.1);pointer-events:none}
+.stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.55)}
 @media (pointer:coarse){.touch{display:flex}}
-@media (pointer:coarse) and (orientation:portrait){
- main{padding:8px 10px 16px}
- .hint{display:block}
- .touch{padding:18px 6px}
-}
-/* phone landscape: full-screen canvas, buttons fold into one Menu button */
-@media (pointer:coarse) and (orientation:landscape){
- html,body{overflow:hidden;overscroll-behavior:none}
- main{max-width:none;height:100dvh;padding:0;display:grid;place-items:center;position:relative}
- header{position:absolute;top:max(6px,env(safe-area-inset-top));left:0;right:0;z-index:2;margin:0;pointer-events:none;gap:6px;flex-direction:column;align-items:center}
- header h1,main>p{display:none}
- #bMenu{display:block;pointer-events:auto;min-height:32px;padding:0 14px;font-size:13px;opacity:.75}
- header .btns{display:none;pointer-events:auto;gap:6px}
- body.menu header{background:var(--menu-bg);inset:0 0 auto 0;padding:10px 0 12px;top:0}
- body.menu header .btns{display:flex;justify-content:center}
- .btns button,.btns a.btn,.btns label.sel{min-height:36px;padding:0 10px;font-size:14px;opacity:.85}
- .frame{width:min(100vw,calc(100dvh*16/9));height:auto;border:0;border-radius:0}
- .touch{position:absolute;inset:auto 0 0 0;padding:0 max(16px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-right));pointer-events:none;z-index:2}
- .pad,[data-hold]{pointer-events:auto;opacity:.55}
- .pad{width:150px;height:72px}[data-hold]{width:76px;height:76px}
-}
+@media (pointer:coarse) and (orientation:portrait){.touch{padding-bottom:max(36px,env(safe-area-inset-bottom,0px))}}
+
+/* views: '3d' puts its canvas (#gl) under the HUD canvas; 'page' uses #page in place of the canvas */
+#gl{position:absolute;inset:0;width:100%;height:100%}
+#gl.hard{image-rendering:pixelated}
+body[data-view="3d"] #c{position:relative;z-index:1}
+#gl,#page{display:none}
+body[data-view="3d"] #gl{display:block}
+body[data-view=page] #c,body[data-view=page] .touch{display:none}
+body[data-view=page] #page{position:relative;display:grid;height:100%;overflow:auto;overscroll-behavior:contain}
+/* a page on top of a 2D or 3D picture: a press goes through it, except on a button */
+body:not([data-view=page]) #page{position:absolute;inset:0;z-index:1;display:block;pointer-events:none}
+body:not([data-view=page]) #page .scene{height:100%}
+body:not([data-view=page]) #page :is(button,a,input){pointer-events:auto}
+body:is([data-screen=home],[data-screen=intro],[data-screen=best]):not([data-view=page]) #page{display:none}
+
+.spark{position:absolute;z-index:3;margin:-4px 0 0 -4px;border-radius:50%;pointer-events:none}
+
+/* the words on the screen during a run (hud.js) */
+#hud{position:absolute;inset:0;z-index:2;pointer-events:none;color:#fff;font-weight:700;text-shadow:0 2px 8px rgba(4,8,30,.75),0 0 2px rgba(4,8,30,.6)}
+#hud button{pointer-events:auto}
+body:is([data-screen=home],[data-screen=intro],[data-screen=best]) #hud,body:not([data-screen=""]) #hud :is(.sheet,.banner,.gains,.say){display:none}
+#hud .top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;
+ padding:max(12px,env(safe-area-inset-top,0px)) calc(max(16px,env(safe-area-inset-right,0px)) + 48px) 0 max(16px,env(safe-area-inset-left,0px))}
+#hud .top>*{flex:1}
+#hud .score{font-size:clamp(26px,7vmin,38px);line-height:1.05;font-variant-numeric:tabular-nums;transform-origin:left}
+#hud .mult{min-height:28px;font-size:23px;line-height:1.2;color:var(--good);transform-origin:left}
+#hud .way{position:relative;height:8px;margin-top:13px;border-radius:9px;background:rgba(6,16,40,.45);box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+#hud .way i{display:block;height:100%;width:0;background:var(--gold);border-radius:9px}
+#hud .way b{position:absolute;top:50%;width:13px;height:13px;margin:-6.5px;border-radius:50%;border:2px solid #fff} /* a rival */
+#hud .way.none{visibility:hidden}
+#hud .lives{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px;padding-top:4px}
+#hud .lives svg{width:24px;height:24px;fill:var(--life);stroke:rgba(4,8,30,.55);stroke-width:1.4}
+#hud .lives .gone{fill:rgba(4,8,30,.45);stroke:rgba(255,255,255,.55)}
+#hud .gains{position:absolute;left:3%;right:3%;top:17%;display:grid;justify-items:center;gap:2px;text-align:center}
+#hud .gains div{font-size:20px;line-height:1.2;animation:rise 1.4s ease-out both}
+#hud .gains .big{font-size:27px;color:var(--gold)}
+#hud .gains .at{position:fixed;translate:-50% -50%;white-space:nowrap}
+#hud .banner{position:absolute;left:0;right:0;top:30%;padding:0 14px;text-align:center;font-size:clamp(34px,9vmin,64px);line-height:1.05;opacity:0}
+#hud .banner small{display:block;margin-top:6px;font-size:20px;color:var(--muted)}
+#hud .banner.go{animation:show 1.9s ease-out both}
+#hud .say{position:absolute;left:0;right:0;bottom:max(13%,env(safe-area-inset-bottom,0px));padding:0 18px;text-align:center;font-size:23px;line-height:1.25}
+body.t-btns #hud .say{bottom:max(24%,env(safe-area-inset-bottom,0px))}
+#hud .sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 28px));max-height:calc(100% - 20px);overflow:auto;pointer-events:auto;text-align:center;text-shadow:none;gap:10px}
+#hud .sheet .why{color:var(--ink);font-weight:500}
+#hud .points{font-size:46px;line-height:1.05;color:var(--gold);font-variant-numeric:tabular-nums}
+#hud .record{color:var(--good)}
+#hud .after{display:flex;flex-wrap:wrap;gap:10px;width:100%;transition:opacity .15s}
+#hud .after>*{flex:1}
+#hud .after .main{flex:1 0 100%}
+#hud .after.soon{opacity:0;pointer-events:none}
+#hud .picks{display:grid;gap:10px;width:100%;margin-top:6px}
+#hud .picks:empty{display:none}
+#hud .picks button:disabled{opacity:.6;cursor:default}
+#hud .picks .right:disabled,#hud .picks .wrong:disabled{opacity:1}
+#hud .picks .right{background:#2f9e63;color:#fff}
+#hud .picks .wrong{background:#b3453c;color:#fff}
+#hud .tag{color:var(--good);font-size:15px}
+#hud .note{color:var(--muted);font-size:13px;font-weight:500}
+/* small, because the player looks at the hero too */
+#hud .low{top:auto;bottom:max(14px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);gap:8px;font-weight:500}
+#hud .low p{max-width:none}
+/* a phone on its side: the card is at the right, and the hero at the left of it */
+@media (max-height:480px) and (min-width:700px){#hud .low{left:auto;right:calc(60px + env(safe-area-inset-right,0px));transform:none;width:min(420px,50%)}}
+#hud .low .main{min-height:46px;padding:0 20px;font-size:17px}
+#hud .goals{display:grid;gap:6px;margin:4px 0 6px;padding:0;list-style:none;text-align:left;font-weight:500}
+#hud .goals li{display:flex;align-items:center;gap:8px;color:var(--muted)}
+#hud .goals svg{flex:none;width:24px;height:24px;fill:rgba(255,255,255,.2)}
+#hud .goals .got{color:#fff}
+#hud .goals .got svg{fill:var(--gold)}
+#hud .goals .new svg{animation:star .5s ease-out both}
+#hud.done .top,#hud.done .gains,#hud.done .banner{visibility:hidden}
+#flash{position:absolute;inset:0;z-index:1;opacity:0;pointer-events:none}
+body[data-view=page].has-hud .scene{padding-top:calc(76px + env(safe-area-inset-top,0px))}
+@keyframes rise{0%{opacity:0;transform:translateY(14px) scale(.85)}12%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
+@keyframes show{0%{opacity:0;transform:scale(.8)}14%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
+@keyframes star{0%{transform:scale(0) rotate(-90deg)}70%{transform:scale(1.35)}100%{transform:none}}
+@media (max-height:480px){#hud .gains{top:12%}#hud .banner{top:22%}#hud .say{bottom:7%}#hud .points{font-size:34px}#hud .sheet{gap:6px}#hud .goals{margin:0;gap:2px}}
+@media (prefers-reduced-motion:reduce){#hud .gains div,#hud .banner.go{animation-timing-function:step-end}#hud .goals .new svg{animation:none}}
+
+/* feel sliders (?tune=1) */
+#tune{position:fixed;left:8px;top:8px;z-index:4;display:grid;gap:4px;max-width:min(300px,60vw);padding:10px;border-radius:12px;background:rgba(6,12,30,.8);color:#fff;font-size:13px}
+#tune label{display:grid;grid-template-columns:70px 1fr 48px;gap:8px;align-items:center}
+#tune button{min-height:32px;padding:0 10px;margin-right:6px;font-size:13px}
+#tune code{overflow-wrap:anywhere;user-select:all}

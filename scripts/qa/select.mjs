@@ -1,6 +1,6 @@
 // Pick the QA checks for a tier (from crab-adventures-site scripts/qa/select.mjs, made general).
 //
-//   smoke    fast checks: boot, one render per scene, phone, guide, sync
+//   smoke    fast checks: boot, one render per scene, phone, computer, guide, sync
 //   changed  smoke + speed and bot checks of each scene the changed files reach
 //            (falls back to full when a shared file changes)
 //   full     every check: before a release and after shared code changes
@@ -15,8 +15,8 @@ import { execFileSync } from 'node:child_process';
 const SHARED = [/^js\/(main|game)\.js$/, /^js\/platform\//, /^index\.html$/, /^style\.css$/, /^_headers$/, /^wrangler\.jsonc$/, /^scripts\/qa\//, /^qa\//];
 // A change here needs no game checks (smoke still runs).
 const NO_GAME = [/\.md$/, /^docs\//, /^\.gitignore$/, /^\.assetsignore$/, /^scripts\/(deploy\.sh|serve\.mjs)$/];
-export const SMOKE = ['boot*', 'render*', 'phone*', 'guides*', 'sync*'];
-const SCENE_CHECKS = (id) => [`perf.${id}`, `gameplay.${id}`, `gameplay.${id}.idle`];
+export const SMOKE = ['boot*', 'screens*', 'render*', 'phone*', 'computer*', 'touch*', 'mouse*', 'keys*', 'kept*', 'end*', 'card*', 'guides*', 'sync*'];
+const SCENE_CHECKS = (id) => [`perf.${id}`, `smooth.${id}`, `hitch.${id}`, `way.${id}`, `gameplay.${id}`, `gameplay.${id}.idle`, `players.${id}`];
 
 // scene id -> its file
 export function sceneFiles(repo) {
