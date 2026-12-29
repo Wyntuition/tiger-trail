@@ -33,6 +33,7 @@ each climate decides what is better today: to walk, or to look for a sign of tig
   Climate expert (3 right answers, none wrong).
 
 `node qa/balance.mjs` plays 20,000 games: to read the weather must be the best plan, and no plan may be hopeless.
+`node qa/feet.mjs` measures a tiger that walks, trots and runs: a foot on the ground must not slide.
 
 ## Screen
 
