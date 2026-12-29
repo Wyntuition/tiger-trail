@@ -1,0 +1,54 @@
+# Tiger Trail (`trail`)
+
+- **Status:** as built
+- **Ticket:** none (moved from the first version of the game to the platform)
+- **Player guide:** `guides/guides.json`, mode `trail`
+- **Code:** `js/scenes/trail.js` (a round), `js/trail/rules.js` (the board game), `js/trail/walks.js` (how tigers walk),
+  `js/trail/picture.js`, `world.js`, `stones.js`, `tiger.js` (what you see), `js/trail/table.js` (cards and points),
+  `js/trail/facts.js` (all facts, with their sources), `js/world/` (parts of an outdoor world that know nothing about tigers)
+
+## What it is
+
+A board game on a real trail in 3D. You and two rivals are tigers. You walk home through four climates, and the weather of
+each climate decides what is better today: to walk, or to look for a sign of tiger life.
+
+## Controls
+
+- Phone: tap a card. In the wild: a stick comes up under the left thumb, or tap the ground. Drag on the right side to look
+  round. Two fingers come nearer.
+- Computer: click a card, or 1, 2, 3. In the wild: arrow keys or WASD (Shift runs), or click the ground. Drag to look round,
+  the wheel comes nearer.
+
+## Rules
+
+- The trail has 64 spaces in 5 colours. Every sixth space has a paw: there you get a question.
+- In each round all three tigers do one thing at the same time: play a card, or track.
+- You hold 2 cards. A card walks to the next space of its colour, a double card (22%) to the second one. Then you get a new card.
+- Track: you leave the trail and look for the next sign of this climate. Each tiger can find 3 signs in each climate.
+  A sign gives 1 point and 2 new cards. "Follow the scent for me" walks there without you.
+- The weather changes after 2 rounds. Weather for walking: a card goes 2 spaces more. Weather for tracking: a sign gives 2 points.
+- A question has 3 answers. The right one gives 2 points. The card always says why. A rival is right in 40% of the cases.
+- The game ends after the round in which the first tiger gets home: 9, 6 and 4 points for the places. Most points win.
+- Stars: win; find 6 signs; answer 2 questions right. Badges: First one home, Four climates, A very good nose (9 signs),
+  Climate expert (3 right answers, none wrong).
+
+`node qa/balance.mjs` plays 20,000 games: to read the weather must be the best plan, and no plan may be hopeless.
+
+## Screen
+
+Points of the three tigers and the weather top left, the way home top middle with a dot for each rival, Journal and pause top
+right, the cards at the bottom. A light stands over the two spaces that your cards reach. A card with a question or a sign
+never covers your tiger: the picture moves up, or to the side on a phone held sideways.
+
+What is far away has simpler shapes. A phone draws 400,000 triangles or fewer, a computer 1,000,000 or fewer.
+
+## Acceptance checks
+
+- `gameplay.trail`: the bot reads the weather and wins. `gameplay.trail.idle`: doing nothing does not win.
+- `players.trail`: a careful player wins 60% or more; pressing without looking does worse.
+- `render.trail`, `perf.trail`, `smooth.trail`, `hitch.trail`, `touch.trail`, `mouse.trail`, `keys.trail`, `kept.trail`, `end.trail`
+
+## Changes
+
+- The first version on the platform. The rules, the facts and the look are the same as before. New: stars, badges, best runs,
+  a pause screen, a game that stays when you close the page, and lighter shapes for what is far away.
