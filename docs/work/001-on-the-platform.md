@@ -4,7 +4,7 @@
 - **Priority:** high
 - **Spec:** new: docs/specs/trail.md
 - **Depends on:** none
-- **PR:**
+- **PR:** https://github.com/Wyntuition/tiger-trail/pull/1
 
 ## Why
 
