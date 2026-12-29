@@ -1,8 +1,8 @@
 // Tiger Trail: connects the rules (rules.js), the words (facts.js), the world and the tigers.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { makeTiger } from './tiger.js';
-import { makeWorld, height, pathZ, trailDist, zoneAt, FLAT } from './world.js';
+import { makeTiger, tigersReady } from './tiger.js';
+import { makeWorld, worldReady, picture, height, pathZ, trailDist, zoneAt, vnoise, FLAT } from './world.js';
 import { ZONES, SIGNS, QUESTIONS, MEET, SOURCES } from './facts.js';
 import * as R from './rules.js';
 import * as snd from './sound.js';
@@ -21,7 +21,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(46, 1, 0.3, 900);
 const controls = new OrbitControls(camera, canvas);
 Object.assign(controls, { enableDamping: true, enablePan: false, maxPolarAngle: 1.5, minPolarAngle: 0.35, minDistance: 3, maxDistance: 34 });
-const world = makeWorld(renderer, scene, camera);
+const phone = matchMedia('(pointer:coarse)').matches, world = makeWorld(renderer, scene, camera, { lite: phone });
 
 /* ---------- the trail ---------- */
 const COLOURS = [{ name: 'Red', css: '#e0483e' }, { name: 'Gold', css: '#efb32c' }, { name: 'Green', css: '#3fae62' }, { name: 'Blue', css: '#3b86d8' }, { name: 'Violet', css: '#9466d6' }];
@@ -34,7 +34,27 @@ const spots = Array.from({ length: R.N }, (_, i) => {
 const tiles = R.makeTiles((i) => zoneAt(spots[i].x)), TOP = 0.1;
 {
   // round stones set in the path: a coloured face with a worn rim
-  const stone = new THREE.MeshStandardMaterial({ color: '#cfc4ae', roughness: 0.9 });
+  const rep = { repeat: [1, 1] }, stone = new THREE.MeshStandardMaterial({ color: '#e8dfcf', map: picture('ground-rock', rep), normalMap: picture('ground-rock-n', { ...rep, colour: false }), roughness: 0.92 });
+  // a flat stone with a round, uneven edge
+  const slab = (r, s) => {
+    const g = new THREE.LatheGeometry([[1.03, -0.3], [1.02, -0.06], [1, 0.02], [0.965, 0.075], [0.9, 0.095], [0.55, 0.1], [0, 0.1]].map(([x, y]) => new THREE.Vector2(x * r, y)), 56), p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i), a = Math.atan2(z, x), d = Math.hypot(x, z) / r, k = 1 + 0.035 * smoothEdge(d) * (Math.sin(a * 3 + s) + 0.6 * Math.sin(a * 7 + s * 2) + 0.4 * Math.sin(a * 13 + s * 5));
+      p.setX(i, x * k); p.setZ(i, z * k); uv.setXY(i, (x + s) * 0.4, (z + p.getY(i) * 1.5) * 0.4);
+    }
+    g.computeVertexNormals(); return g;
+  };
+  const smoothEdge = (d) => clamp((d - 0.6) / 0.4, 0, 1);
+  // old paint: thick in the middle, chipped at the edge
+  const paint = (() => {
+    const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'), im = g.createImageData(S, S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const u = x / S, v = y / S, d = Math.hypot(u - 0.5, v - 0.5) * 2, n = vnoise(u * 26, v * 26) * 0.5 + vnoise(u * 61 + 7, v * 61) * 0.3 + vnoise(u * 9 + 3, v * 9) * 0.35, ring = Math.abs(d - 0.80) < 0.022 ? 0.75 : 0, k = (y * S + x) * 4;
+      const c = 205 + 50 * vnoise(u * 40, v * 40 + 9); im.data[k] = im.data[k + 1] = im.data[k + 2] = c;
+      im.data[k + 3] = 255 * clamp((1.18 - n * 0.62 - ring - Math.max(0, d - 0.86) * 9) * 3.2 - 1.2, 0, 1) * 0.93;
+    }
+    g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  })();
   const print = (() => {
     const cv = document.createElement('canvas'); cv.width = cv.height = 128;
     const g = cv.getContext('2d'); g.fillStyle = '#2a1608';
@@ -44,18 +64,18 @@ const tiles = R.makeTiles((i) => zoneAt(spots[i].x)), TOP = 0.1;
   tiles.forEach((T, i) => {
     const big = T.special === 'start' || T.special === 'end', r = big ? 2.5 : 1.45, s = spots[i];
     const colour = T.special === 'tiger' ? '#f08a2a' : big ? '#f3ead6' : COLOURS[T.color].css;
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.12, 0.4, 40), stone); rim.position.set(s.x, FLAT + TOP - 0.22, s.z);
-    const face = new THREE.Mesh(new THREE.CylinderGeometry(r - 0.16, r - 0.13, 0.06, 40), new THREE.MeshPhysicalMaterial({ color: colour, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.5 }));
-    face.position.set(s.x, FLAT + TOP - 0.03, s.z);
-    for (const m of [rim, face]) { m.castShadow = m.receiveShadow = true; scene.add(m); }
+    const rim = new THREE.Mesh(slab(r, i * 1.7), stone); rim.position.set(s.x, FLAT, s.z);
+    const face = new THREE.Mesh(new THREE.CircleGeometry(r * 0.93, 48), new THREE.MeshStandardMaterial({ color: colour, map: paint, transparent: true, normalMap: stone.normalMap, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -1 }));
+    face.rotation.set(-Math.PI / 2, 0, i * 2.1); face.position.set(s.x, FLAT + TOP + 0.004, s.z);
+    for (const m of [rim, face]) { m.castShadow = m === rim; m.receiveShadow = true; scene.add(m); }
     if (T.special === 'tiger') {
-      const d = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshStandardMaterial({ map: print, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
+      const d = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshStandardMaterial({ map: print, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -3 }));
       d.rotation.set(-Math.PI / 2, 0, s.dir - Math.PI / 2); d.position.set(s.x, FLAT + TOP + 0.012, s.z); d.receiveShadow = true; scene.add(d);
     }
     T.r = r;
   });
   // home: a wooden gate with a warm light behind it
-  const e = spots[R.N - 1], wood = new THREE.MeshStandardMaterial({ color: '#7a4a24', roughness: 0.85 }), gate = new THREE.Group();
+  const e = spots[R.N - 1], wood = new THREE.MeshStandardMaterial({ color: '#c9a98a', map: picture('bark'), normalMap: picture('bark-n', { colour: false }), roughness: 0.9 }), gate = new THREE.Group();
   for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 5.2, 10), wood); p.position.set(0, 2.6, s * 2.9); gate.add(p); }
   for (const [y, w] of [[5.1, 7.6], [4.3, 6.4]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, w), wood); b.position.y = y; gate.add(b); }
   gate.position.set(e.x + Math.cos(e.dir) * 2.4, FLAT, e.z - Math.sin(e.dir) * 2.4); gate.rotation.y = e.dir;
@@ -120,7 +140,7 @@ const SIZE = 0.82, CAST = [
 ];
 const ringG = new THREE.RingGeometry(0.72, 0.86, 48); ringG.rotateX(-Math.PI / 2);
 const actors = CAST.map((c, i) => {
-  const t = makeTiger(c.kind, c.seed); t.scale.setScalar(SIZE * (c.kind === 'amur' ? 1.08 : c.kind === 'sumatran' ? 0.92 : 1)); scene.add(t);
+  const t = makeTiger(c.kind, c.seed, phone ? 9 : i ? 14 : 20); t.scale.setScalar(SIZE * (c.kind === 'amur' ? 1.08 : c.kind === 'sumatran' ? 0.92 : 1)); scene.add(t);
   const ring = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: c.css, transparent: true, opacity: 0.75, depthWrite: false })); ring.renderOrder = 2; scene.add(ring);
   return { ...c, i, t, ring, m: mover(t), job: null };
 });
@@ -133,7 +153,7 @@ me.t.userData.st.onStep = (front, v) => snd.step(v);
 
 /* ---------- wild tigers, each in its own habitat ---------- */
 const wild = [['bengal', 3, -92, 1], ['malayan', 6, -32, -1], ['bengal', 7, 24, 1], ['amur', 13, 86, -1]].map(([kind, seed, cx, side], i) => {
-  const t = makeTiger(kind, seed), cz = pathZ(cx) + side * 10; scene.add(t);
+  const t = makeTiger(kind, seed, phone ? 7 : 12), cz = pathZ(cx) + side * 10; scene.add(t);
   t.position.set(cx + 5, height(cx + 5, cz), cz);
   return { t, cx, cz, a: 0, pause: 6 + i * 3, rest: 0, m: mover(t, i), met: false };
 });
@@ -199,7 +219,7 @@ function tag(cls, text, at, life = Infinity, css) {
   return t;
 }
 function drawTags(dt) {
-  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const w = canvas.clientWidth, h = canvas.clientHeight, box = $('weather').getBoundingClientRect();
   for (let i = tags.length - 1; i >= 0; i--) {
     const t = tags[i]; t.age += dt;
     if (t.age > t.life) { t.el.remove(); tags.splice(i, 1); continue; }
@@ -207,7 +227,10 @@ function drawTags(dt) {
     pv.project(camera);
     const show = t.on && pv.z < 1 && Math.abs(pv.x) < 1.05 && Math.abs(pv.y) < 1.05;
     t.el.style.display = show ? '' : 'none';
-    if (show) t.el.style.transform = `translate(${(pv.x * 0.5 + 0.5) * w}px,${(-pv.y * 0.5 + 0.5) * h}px) translate(-50%,-100%)`;
+    if (!show) continue;
+    let x = (pv.x * 0.5 + 0.5) * w; const y = (-pv.y * 0.5 + 0.5) * h;
+    if (goTags.includes(t) && y < box.bottom + 40 && x < box.right + 70) x = box.right + 70; // never behind the weather box
+    t.el.style.transform = `translate(${Math.min(x, w - 40)}px,${y}px) translate(-50%,-100%)`;
   }
 }
 const over = (a, y = 1.75) => () => pv.set(a.t.position.x, a.t.position.y + y, a.t.position.z);
@@ -560,6 +583,7 @@ function tick(dt) {
   lastT.copy(controls.target);
   camera.updateMatrixWorld();
   world.update(dt, phase === 'title' ? controls.target : aim.set(P.x, P.y + 0.6, P.z));
+  for (const t of [...actors.map((a) => a.t), ...wild.map((w) => w.t)]) t.userData.detail(camera.position.distanceTo(t.position) / world.level.k);
   drawTags(dt); snd.update(dt);
 }
 let settle = 0, tourZ = -1, games = 0;
@@ -578,6 +602,7 @@ let slow = 0, frames = 0;
 function watch(ms) {
   if (++frames < 30 || ms > 250) return;
   slow += ((ms > 26 ? 1 : 0) - slow) * 0.03;
+  if (slow > 0.7 && quality <= 1.3 && world.level.k > 0.45) { world.level.k *= 0.75; slow = 0.3; frames = 0; } // then: simpler trees and thinner fur
   if (slow > 0.7 && quality > 0.8) { quality = Math.max(0.8, quality * 0.8); slow = 0; frames = 0; resize(); if (quality < 1.1 && world.light.shadow.mapSize.x > 1024) { world.light.shadow.mapSize.set(1024, 1024); world.light.shadow.map?.dispose(); world.light.shadow.map = null; } }
 }
 actors.forEach((a) => { const [x, z] = spotOf(a, 0); a.t.position.set(x, FLAT + TOP, z); a.m.y = FLAT + TOP; a.m.heading = spots[0].dir; });
@@ -594,4 +619,5 @@ window.__render = () => renderer.render(scene, camera);
 window.__game = { get G() { return G; }, get phase() { return phase; }, get goal() { return goal; }, get jobs() { return actors.map((a) => a.job && a.job.kind); }, me, actors, drive, playCard, startTrack, warp(k) { G.players[0].tile = k; actors.forEach((a) => { const [x, z] = spotOf(a, k); a.t.position.set(x, 1, z); a.m.heading = spots[k].dir; a.job = null; }); camYaw = spots[k].dir + Math.PI; beginRound(); }, info: () => renderer.info.render };
 tick(0.016);
 requestAnimationFrame(frame);
-window.__ready = true;
+// show the world when the pictures are here, and after 20 seconds in any case
+Promise.race([Promise.all([worldReady(), tigersReady()]), new Promise((r) => setTimeout(r, 20000))]).then(() => { document.body.classList.add('loaded'); tick(0.016); window.__ready = true; });

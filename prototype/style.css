@@ -20,9 +20,9 @@ header{position:fixed;top:max(10px,env(safe-area-inset-top));left:12px;right:12p
 #weather[data-kind=track]{border-left-color:#3c7fc4}
 #wname{font-size:18px}#wrule{font-size:14px}#wnext{font-size:12px;color:var(--dim);font-weight:600}
 
-#place{position:fixed;left:0;right:0;top:24%;text-align:center;pointer-events:none;opacity:0;transition:opacity .8s;text-shadow:0 2px 18px rgba(0,0,0,.65)}
+#place{z-index:0;position:fixed;left:0;right:0;top:9%;text-align:center;pointer-events:none;opacity:0;transition:opacity .8s;text-shadow:0 2px 18px rgba(0,0,0,.65)}
 #place.on{opacity:1}
-#place b{display:block;font:700 clamp(30px,6vw,60px)/1.05 Georgia,"Iowan Old Style",serif}
+#place b{display:block;font:700 clamp(28px,4.4vw,52px)/1.05 Georgia,"Iowan Old Style",serif}
 #place span{font-size:clamp(15px,2vw,20px);font-weight:600}
 #toast{position:fixed;left:50%;top:20%;transform:translateX(-50%);width:max-content;max-width:min(440px,88vw);background:var(--paper);color:var(--ink);border-radius:12px;padding:10px 16px;font-weight:600;text-align:center}
 
@@ -100,3 +100,10 @@ dialog h2{margin:2px 0 8px;font:700 24px/1.15 Georgia,"Iowan Old Style",serif}
 }
 @media (max-height:520px){.card{height:104px}.card .sw{height:28px}.screen ol{display:none}h1{font-size:52px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+#c{opacity:0;transition:opacity .7s}
+.loaded #c{opacity:1}
+
+#tags{z-index:1}
+@media(max-width:900px){#place{top:27%}}
+@media(min-width:761px) and (max-width:1100px){#toast{top:165px}}
