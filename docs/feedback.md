@@ -5,3 +5,8 @@ the same wish must not have to be said twice. When a line is true for every game
 
 | Date | Scene | The owner said | What changed |
 |---|---|---|---|
+| 2026-12-29 | trail | "Make the graphics more realistic not so blocky, like using blender" | The tigers are sculpted, painted and moved with bones from Blender. Ground, bark and leaves are photos |
+| 2026-12-26 | trail | The tigers must move smoothly and slowly, and their legs must match the movement of the body | Each foot stands still on the ground while the body goes over it. `qa/feet.mjs` measures it |
+| 2026-12-26 | trail | Look at it as a very critical player, and make it better | Cards and weather, signs to find, questions, the journal |
+| 2026-12-17 | trail | To learn about the climates is important, like the facts about tigers | The weather decides what is a good plan. The journal shows rain and heat. Each fact has a source |
+| 2026-12-17 | trail | The first tigers "don't look even close to tigers". The world must be realistic too, but it stays a game like Candyland | A 3D world with real light, and one trail with coloured spaces |
