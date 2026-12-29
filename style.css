@@ -1,0 +1,121 @@
+/* The look of Tiger Trail: paper cards on top of a real landscape. The screens themselves are in js/platform/page.css. */
+:root{--bg:#1a2a22;--ink:#fff;--muted:#d7e0d4;--title:#fff;--btn:#ffc94a;--btn-ink:#1f1a14;--focus:#fff;--gold:#ffc94a;
+ --paper:#fbf5e8;--dark:#1f1a14;--dim:#6a5f50;--glass:rgba(16,24,20,.62);--serif:Georgia,"Iowan Old Style",serif;
+ --font:"Avenir Next",Avenir,"Segoe UI",Roboto,system-ui,sans-serif}
+.sheet.card{--ink:#1f1a14;--muted:#6a5f50;--title:#1f1a14;--line:#ddd0b6;--soft:#e9dfca;--gold:#b87900;--good:#2d7a4c;--focus:#1f1a14;
+ background:var(--paper);color:var(--ink);border:0}
+.sheet.card h2{font:700 25px/1.15 var(--serif)}
+.how{white-space:pre-line}
+.sheet p.how{max-width:none}
+
+/* home: the world is the picture, the words are at the lower left */
+body[data-screen=home] .screen{place-items:end start;text-align:left;-webkit-backdrop-filter:none;backdrop-filter:none;
+ background:linear-gradient(0deg,rgba(8,16,12,.85),rgba(8,16,12,.3) 55%,transparent)}
+.sheet.home{justify-items:start;gap:12px}
+.sheet.home h1{font:700 clamp(52px,11vw,120px)/.95 var(--serif);letter-spacing:-.02em}
+.sheet.home .row{justify-content:flex-start}
+
+/* the table (js/trail/table.js) */
+#page .scene{font-weight:600}
+#page .scene[data-phase=over]>*{display:none}
+#page .scores{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));display:flex;gap:6px}
+#page .points{min-width:76px;padding:5px 12px 6px;border-radius:12px;border-bottom:4px solid var(--c);background:var(--glass);font-size:13px;line-height:1.15}
+#page .points b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+#page .points.up b{animation:up .7s}
+@keyframes up{30%{transform:scale(1.5);color:var(--gold)}}
+#page .weather{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:calc(78px + env(safe-area-inset-top,0px));display:grid;max-width:360px;padding:8px 14px;
+ border:0;border-left:8px solid #3f9a62;border-radius:12px;background:var(--paper);color:var(--dark);text-align:left;line-height:1.25}
+#page .weather[data-kind=track]{border-left-color:#3c7fc4}
+#page .weather b{font-size:18px}#page .weather span{font-size:14px;font-weight:600}#page .weather small{font-size:12px;font-weight:600;color:var(--dim)}
+#page .book{position:absolute;right:calc(60px + env(safe-area-inset-right,0px));top:calc(8px + env(safe-area-inset-top,0px));padding:0 14px;border:0;background:var(--glass);font-size:15px}
+#page .toast{position:absolute;left:50%;top:20%;translate:-50%;margin:0;width:max-content;max-width:min(440px,88%);padding:10px 16px;
+ border-radius:12px;background:var(--paper);color:var(--dark);text-align:center}
+#page .toast:empty{display:none}
+#page .hand{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:10px;pointer-events:none;
+ transition:transform .35s,opacity .35s,visibility .35s}
+#page .play{position:relative;display:flex;flex-direction:column;justify-content:space-between;width:118px;height:132px;padding:9px;border:0;background:var(--paper);color:var(--dark);
+ text-align:left;font-size:14px;line-height:1.15;box-shadow:0 5px 18px rgba(0,0,0,.35);transition:transform .15s}
+#page .play:hover:not(:disabled),#page .play:focus-visible{transform:translateY(-8px)}
+#page .play:disabled{opacity:.5;cursor:default}
+#page .play strong{font-size:16px}#page .play small{font-size:12px;color:var(--dim)}
+#page .play.good{box-shadow:0 0 0 4px var(--gold),0 5px 18px rgba(0,0,0,.35)}
+#page .sw{display:flex;align-items:center;justify-content:center;gap:4px;height:46px;border-radius:9px;background:var(--c)}
+#page .sw.two{background:linear-gradient(90deg,var(--c) 47%,var(--paper) 47% 53%,var(--c) 53%)}
+#page .track .sw{background:#26352c}
+#page .track i{width:9px;height:9px;border-radius:50%;background:var(--gold)}
+#page .track i.no{background:#5a6a60}
+#page .scene:not([data-phase=choose]) .hand{transform:translateY(170px);opacity:0;visibility:hidden}
+#page .walkbar{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom,0px));display:none;justify-content:center;gap:8px;pointer-events:none}
+#page .scene[data-phase=track] .walkbar{display:flex}
+#page .walkbar button{border:0;background:var(--gold);color:var(--dark)}
+#page .walkbar button+button{background:var(--paper)}
+#page .words{position:absolute;inset:0;overflow:hidden}
+#page .word{position:absolute;translate:-50% -100%;padding:2px 9px;border-radius:9px;background:var(--glass);font-size:13px;font-weight:700;white-space:nowrap}
+#page .word.go{padding:3px 11px;background:var(--c);font-size:16px;box-shadow:0 0 0 2px #fff}
+/* the keys 1, 2 and 3, for a player who has a keyboard */
+@media (hover:hover) and (pointer:fine){
+ #page [data-key]:after{content:attr(data-key);flex:none;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:rgba(31,26,20,.14);font-size:12px;font-weight:700}
+ #page .play:after{position:absolute;right:9px;bottom:9px}
+ #page .play small{padding-right:20px}
+ #page .walkbar [data-key]:after{margin-left:8px;vertical-align:1px}
+}
+
+/* the words of the platform, in the same place as the table needs them */
+#hud .top>:not(.way){display:none}
+#hud .way{max-width:min(460px,calc(100vw - 540px));margin:7px auto 0}
+#hud .banner{top:9%;font:700 clamp(28px,4.4vw,52px)/1.05 var(--serif)}
+#hud .banner small{color:#fff;font:600 clamp(15px,2vw,20px)/1.3 var(--font)}
+#hud .say{left:50%;right:auto;translate:-50%;bottom:162px;width:max-content;max-width:min(640px,94%);padding:6px 14px;border-radius:10px;
+ background:var(--glass);font-size:16px;font-weight:600;text-wrap:balance}
+#hud .say:empty{display:none}
+#page:has([data-phase=track])~#hud .say{bottom:74px}
+#hud .card{text-align:left;justify-items:start}
+#hud .card .picks button{text-align:left}
+#hud .low h2{font-size:24px}
+#hud .ask{padding:18px 20px;border-radius:16px}
+@media (min-height:481px),(max-width:699px){#hud .ask{width:min(480px,calc(100% - 24px))}}
+#hud .result{width:min(560px,calc(100% - 24px));text-align:center;justify-items:center}
+#hud .picks .right{background:#bfe5c4;color:var(--dark)}
+#hud .picks .wrong{background:#f3c4b6;color:var(--dark)}
+#hud .table{width:100%;display:grid;gap:10px;justify-items:center}
+#hud table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px;font-weight:500}
+#hud :is(td,th){padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}
+#hud :is(td,th):first-child{text-align:left}
+#hud tr.me{font-weight:700;background:#fdeac0}
+
+/* the journal (js/trail/journal.js) */
+.journal{text-align:left}
+.journal>p{margin:0 0 10px}
+.journal .zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px 22px}
+.journal section p{margin:0 0 4px;font-size:14px;color:var(--muted);max-width:none}
+.journal .bar{display:grid;grid-template-columns:44px 1fr 124px;align-items:center;gap:8px;margin:3px 0;font-size:13px}
+.journal .bar div{position:relative;height:9px;border-radius:5px;background:#e6dbc4}
+.journal .bar i{position:absolute;top:0;bottom:0;border-radius:5px;background:#3c7fc4}
+.journal .bar .heat{background:linear-gradient(90deg,#5aa2e0,#f0a03c)}
+.journal ul{margin:6px 0 0;padding-left:18px;font-size:14px}
+.journal .no{color:#8a7f6d}
+.journal .src{max-width:none;margin:12px 0 0;font-size:12px;color:var(--muted)}
+.journal .src a{color:inherit}
+
+@media (max-width:760px){
+ #page .scores{top:calc(30px + env(safe-area-inset-top,0px))}
+ #page .points{min-width:60px;padding:4px 9px 5px;font-size:12px}#page .points b{font-size:19px}
+ #page .weather{top:calc(88px + env(safe-area-inset-top,0px));max-width:230px;padding:6px 11px}#page .weather b{font-size:16px}#page .weather span{font-size:13px}
+ #page .book{right:calc(8px + env(safe-area-inset-right,0px));top:calc(60px + env(safe-area-inset-top,0px));font-size:14px;padding:0 12px}
+ #page .toast{top:26%}
+ #page .play{width:calc((100% - 40px)/3);max-width:124px;height:126px;font-size:13px}#page .sw{height:38px}
+ #page .walkbar{margin:0 8px}#page .walkbar button{padding:0 12px;font-size:15px;white-space:nowrap}
+ #hud .way{max-width:none;margin:7px 0 0}
+ #hud .banner{top:27%}
+ #hud .say{bottom:150px;font-size:15px}
+}
+@media (max-height:520px){
+ #page .play{height:110px;padding:7px 9px}#page .sw{height:26px}
+ #page .weather{max-width:236px;padding:6px 11px}#page .weather b{font-size:16px}#page .weather span{font-size:13px}
+ #hud .say{bottom:134px}
+ #hud .ask{padding:12px 18px}
+ #page .reads .weather{display:none}
+ .sheet.home h1{font-size:52px}
+ .sheet.home .how{display:none}
+}
+@media (prefers-reduced-motion:reduce){#page .points.up b{animation:none}#page .hand,#page .play{transition:none}}
