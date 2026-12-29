@@ -1,7 +1,7 @@
 # Tiger Trail (`trail`)
 
 - **Status:** as built
-- **Ticket:** none (moved from the first version of the game to the platform)
+- **Ticket:** [001](../work/001-on-the-platform.md)
 - **Player guide:** `guides/guides.json`, mode `trail`
 - **Code:** `js/scenes/trail.js` (a round), `js/trail/rules.js` (the board game), `js/trail/walks.js` (how tigers walk),
   `js/trail/picture.js`, `world.js`, `stones.js`, `tiger.js` (what you see), `js/trail/table.js` (cards and points),

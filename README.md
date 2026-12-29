@@ -3,7 +3,8 @@
 A board game on a real trail in 3D: three tigers, four climates, one way home. Static files only, no build step.
 Made with the game factory: the engine is in `js/platform/` (a copy, see `PLATFORM.md`).
 
-The models and pictures are made by code in [studio/](studio/README.md). `node qa/balance.mjs` tests the rules.
+The models and pictures are made by code in [studio/](studio/README.md). `node qa/balance.mjs` tests the rules, and
+`node qa/feet.mjs` tests the walk. The version before the platform is `prototype/` on the branch `claude/vision-prototype`.
 
 | I want to | Read |
 |---|---|
