@@ -294,6 +294,7 @@ What is new, all from Tiger Trail:
 - A device with no graphics card draws as little as possible after three pictures.
 - QA: `card.*` looks if a low card covers the hero (a scene says where the hero is: `hand.hero`), and the screens of the game
   itself open on every size of screen. 3D is up to 10 times faster, because only the checks that look at a picture draw one.
+  `sync.names` finds two files that a Mac or Windows would mix up (`Sky.js` and `sky.js`).
 
 ### 0.5.0
 

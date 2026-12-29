@@ -24,9 +24,9 @@
 
 - `boot.load`, `boot.csp`, `boot.scenes`, `boot.keys`, `boot.restart`
 - `screens.start`, `screens.intro`, `screens.pause`, `screens.best`
-- `touch.*`, `keys.*`, `kept.*`, `end.*`
+- `touch.*`, `keys.*`, `kept.*`, `end.*`, `card.*`
 - `computer.small`, `computer.full`, `computer.half`, `computer.inside`, `computer.slow`, `mouse.*`, `smooth.*`
-- `phone.sideways`, `phone.upright`, `phone.same`, `guides.load`, `sync.guides`, `sync.specs`
+- `phone.sideways`, `phone.upright`, `phone.same`, `guides.load`, `sync.*`
 
 ## Changes
 

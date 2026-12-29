@@ -60,6 +60,7 @@ Every check fails on a page error or a console error.
 | `guides.load` | `/guides/` shows one page per entry in `guides/guides.json` |
 | `sync.guides` | every scene has an entry in `guides/guides.json`, and its pictures are there (`node scripts/shots.mjs` takes them) |
 | `sync.specs` | every scene has `docs/specs/<id>.md` with a `**Status:**` line |
+| `sync.names` | no two files have names that differ only in capital letters (a Mac and Windows would keep only one of them) |
 
 A game with its own screens (`screens: false`) skips the parts of the `screens`, `phone` and `computer` checks that press the shared
 home and pause buttons.

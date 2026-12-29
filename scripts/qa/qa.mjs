@@ -12,7 +12,7 @@
 //   --out        report folder (default scripts/qa/reports/<date-time>)
 //   --jobs       how many checks run at the same time (default: one for each processor, 4 at most). Speed checks run alone.
 // Exit code: 0 when no check fails, 1 when one or more fail.
-import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -636,6 +636,16 @@ check('sync.guides', 'Every scene has an entry in guides/guides.json, and its pi
 check('sync.specs', 'Every scene has docs/specs/<id>.md with a Status line', async () => {
   const miss = SCENES.filter((s) => { const f = join(gameDir, 'docs/specs', s + '.md'); return !existsSync(f) || !/\*\*Status:\*\*/.test(readFileSync(f, 'utf8')); });
   return { ok: !miss.length, detail: miss.length ? 'no spec: ' + miss.join(', ') : 'all scenes have one' };
+});
+check('sync.names', 'No two files have names that differ only in capital letters: a Mac and Windows keep one of them', async () => {
+  const seen = new Map(), twins = [];
+  for (const f of readdirSync(gameDir, { recursive: true })) {
+    if (/(^|[\\/])(node_modules|\.git)([\\/]|$)/.test(f)) continue;
+    const same = seen.get(f.toLowerCase());
+    if (same) twins.push(`${same} and ${f}`);
+    seen.set(f.toLowerCase(), f);
+  }
+  return { ok: !twins.length, detail: twins.join(', ') || `${seen.size} names` };
 });
 
 /* ---------- run ---------- */
