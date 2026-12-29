@@ -5,5 +5,5 @@ change them in the factory repo, then run `node factory/sync-platform.mjs <this 
 
 - Platform version: 0.6.0
 - Parts: core, 3d
-- Factory commit: ac50868
+- Factory commit: ce8efba
 - Synced: 2026-12-29

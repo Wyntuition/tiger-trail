@@ -21,6 +21,8 @@ nav.modes a.on{background:#ffd43b;color:#1a1030}
 nav.modes kbd{font:700 12px system-ui,sans-serif;background:rgba(0,0,0,.3);border-radius:5px;padding:1px 6px}
 nav.modes a.on kbd{background:rgba(0,0,0,.12)}
 .scroll{overflow-x:auto}
+/* a mouse cannot swipe the row of games, so show all of it */
+@media (pointer:fine) and (min-width:900px){nav.modes .scroll{flex-wrap:wrap}html{scroll-padding-top:120px}}
 main{padding:32px 0 60px}
 .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin:8px 0 40px}
 .pick a{display:block;text-decoration:none;color:var(--ink);background:var(--card);border:3px solid #1a1030;border-radius:14px;overflow:hidden;box-shadow:0 4px 0 #1a1030;transition:transform .12s}
