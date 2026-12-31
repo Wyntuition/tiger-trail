@@ -79,6 +79,7 @@ export function boot(game) {
   }
   const focusMain = (name) => { if (!core.isTouch()) parts[name].querySelector('.main').focus({ preventScroll: true }); };
   // The second tap of a double tap on Play, or Enter that is held, must not press Start: nobody would see the card
+  addEventListener('keydown', (e) => { if (e.repeat && open === 'intro' && ['Enter', 'Space'].includes(e.code)) e.preventDefault(); });
   function settle() {
     parts.intro.inert = true;
     setTimeout(() => { parts.intro.inert = false; if (open === 'intro') focusMain(open); }, 350);

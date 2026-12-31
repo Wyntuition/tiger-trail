@@ -324,7 +324,7 @@ for (const id of SCENES) {
       }
       return errs;
     }));
-    if (!names.length) return { ok: true, detail: 'nobody says where the hero is. If there is one: hand.hero = [x, y] in draw(), or world.spot([x, y, z]) in pose()' };
+    if (!names.length) return { ok: !errors.flat().length, detail: errors.flat().join(' | ') || 'nobody says where the hero is. If there is one: hand.hero = [x, y] in draw(), or world.spot([x, y, z]) in pose()' };
     return { ok: !bad.length && !errors.flat().length, detail: bad.length ? 'out of the picture on ' + bad.join('; ') : errors.flat().join(' | ') || `out of it for ${worst.toFixed(1)} s at most` };
   });
   // A player looks at the hero and at the way ahead, not at words. The bot plays each level as somebody who knows all the moves.
@@ -358,9 +358,10 @@ for (const id of SCENES) {
       })()`);
       return { name, errs, all };
     }));
-    if (!runs[0].all) return { ok: true, detail: 'nothing runs at the player here (ready: false or hand: false), so there is time to read' };
+    const errors = runs.flatMap((o) => o.errs);
+    if (!runs[0].all) return { ok: !errors.length, detail: errors.join(' | ') || 'nothing runs at the player here (ready: false or hand: false), so there is time to read' };
     const bad = [], share = (r, k) => r[k] / (r.looks || 1), pc = (v) => `${Math.round(v * 100)}%`;
-    const every = runs.flatMap((o) => o.all), errors = runs.flatMap((o) => o.errs);
+    const every = runs.flatMap((o) => o.all);
     for (const { name, all } of runs) {
       for (const r of all) {
         const place = `${name}${all.length > 1 ? `, level ${r.level}` : ''}`;
@@ -617,6 +618,13 @@ check('screens.intro', 'Each scene says how to play before a run from the home s
         return { still: JSON.stringify(g.state) === was, aim: text('.how p')[0], keys: text('.keys dt'), does: text('.keys dd'), seen: b.top >= 0 && b.bottom <= innerHeight };
       });
       if (!r.still) say('the game runs behind the card');
+      if (!touch) { // Enter that is held since Play must not press Start
+        await press('#bBack'); await page.locator(play).focus();
+        await page.keyboard.down('Enter');
+        for (let k = 0; k < 6; k++) { await page.waitForTimeout(100); await page.keyboard.down('Enter'); }
+        await page.keyboard.up('Enter');
+        if (await name() !== 'intro') { say('Enter that is held skips the card'); break; }
+      }
       if (!r.keys.length) say('say the controls in how()');
       if (r.keys.length > 4) say(`${r.keys.length} controls: four at most`);
       if (!r.aim || r.aim.length > 60) say(`aim() has ${r.aim.length} letters: 1 to 60`);

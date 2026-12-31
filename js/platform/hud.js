@@ -28,9 +28,10 @@ export const waits = (scene) => !scene.hand || scene.ready === false;
 // What the player got, or why a heart is gone (bad): one line under the score. With  at  it is at that place, and more than one
 // can be there: [x, y] (logical px), [x, y, z] (in the world of a 3D scene) or '.me' (an element of a page scene)
 export function gain(name, points = 0, { big = false, bad = false, at = null } = {}) {
-  if (!name) return;
+  const plus = points && `+${number(points)}`;
+  if (!name && !(plus && at)) return; // points without a word show only at a place: under the score they say nothing new
   if (news.length > 3) news.shift();
-  news.push({ text: points ? `${name} +${number(points)}` : name, name, kind: bad ? 'bad' : big ? 'big' : 'small', at });
+  news.push({ text: [name, plus].filter(Boolean).join(' '), name, kind: bad ? 'bad' : big ? 'big' : 'small', at });
 }
 export function banner(text, small = '') { sign = { text, small }; }
 export function say(text) { prompt = text; }
