@@ -37,10 +37,20 @@ function newRound(st) {
   const same = goal && goal.zone === zone && goal.sign === sign && Math.hypot(goal.x - at.x, goal.z - at.z) < 20;
   if (!same) st.goal = { ...findPlace(p.tile, (p.tile + sign) % 2 ? 1 : -1, p.tile), zone, sign, near: p.tile };
 }
+// A rival is still on its way when you play again: what waits for it at the end of that way counts now
+function settle(st, run, i) {
+  const b = st.tigers[i], { job } = b;
+  if (!job) return;
+  if (job.kind === 'walk' && job.special === 'tiger') { job.special = null; answered(st, run, i); }
+  const sign = job.kind === 'sign' ? job : job.then;
+  if (sign && !(sign.wait > 0)) gain(st, run, i, sign.points);
+  job.then = null;
+}
 // all tigers act at the same time
 function rivals(st, run) {
   const { g, tigers } = st;
   for (const i of [1, 2]) {
+    settle(st, run, i);
     const p = g.players[i], { style, lane } = W.CAST[i], c = R.rivalChoice(g, p, style, run.r);
     if (c.track) { const at = findPlace(p.tile, lane > 0 ? 1 : -1, p.tile + 3); W.signJob(tigers[i], at, R.track(g, p, run.r).points); } else W.walkJob(tigers[i], i, R.play(g, p, c.card, run.r));
   }
@@ -93,13 +103,23 @@ function find(st, run) {
 }
 function arrive(st, run, i) {
   const b = st.tigers[i], { to, special } = b.job, p = st.g.players[i];
-  b.job = null;
+  b.job = b.job.then || null;
   if (special === 'end') { run.play('chuff', i ? 0.12 : 0.35); if (i) note(st, `${p.name} is home!`, 4.5); }
   if (special !== 'tiger') return;
   if (!i) { ask(st, run, R.TILES[to].zone); return; }
+  answered(st, run, i);
+}
+function answered(st, run, i) {
   const ok = run.r() < R.RIVAL_RIGHT;
-  R.answer(p, ok);
+  R.answer(st.g.players[i], ok);
   if (ok) gain(st, run, i, R.ANSWER);
+}
+// Your cards come back when your tiger is (almost) there. The rivals still walk. Only the last round waits for all
+function ready(st) {
+  const { g, card, fact, tigers } = st, [{ job }] = tigers;
+  if (card || fact) return false;
+  if (g.players.some((p) => p.tile === R.N - 1)) return !tigers.some((b) => b.job);
+  return !job || job.kind === 'home' || (job.kind === 'walk' && !job.special && W.nearEnd(tigers[0], 0));
 }
 function endRound(st, run) {
   const { g, tigers } = st, [p] = g.players;
@@ -141,7 +161,7 @@ function tell(st, run) {
 /* ---------- where the camera looks ---------- */
 function look(st, hand) {
   const { g, cam, goal, tigers: [me] } = st, s = SPOTS[g.players[0].tile], at = [me.x, me.y + 0.9, me.z];
-  if (st.phase === 'choose' && !me.job) { // the trail in front of you
+  if (st.phase === 'choose') { // the trail in front of you
     follow(cam, { at: [me.x + Math.cos(s.dir) * 4.5, me.y + 0.9, me.z - Math.sin(s.dir) * 4.5], yaw: s.dir + 0.12, high: 0.24, far: 11.5 }, hand);
   } else if (st.over || st.card || st.fact) { // the face of your tiger, while you read
     follow(cam, { at, yaw: me.heading + (st.over ? 0.12 : 0.75) - Math.PI, high: 0.19, far: 5, turn: 1.6 }, hand);
@@ -197,8 +217,8 @@ export function makeScene() {
       if (st.fact && !st.card && st.t >= st.fact.at) tell(st, run);
       if (st.phase === 'resolve') {
         if (p.tile === R.N - 1) run.say('You run for home!');
-        st.rest = st.card || st.fact || tigers.some((b) => b.job) ? 0 : st.rest + 1;
-        if (st.rest > 0.45 * SEC) endRound(st, run);
+        st.rest = ready(st) ? st.rest + 1 : 0;
+        if (st.rest > 0.2 * SEC) endRound(st, run);
       }
       const goes = g.players.map((q) => q.tile / (R.N - 1));
       tigers.forEach((b, i) => { b.way = (b.way || 0) + (goes[i] - (b.way || 0)) * 0.02; });
