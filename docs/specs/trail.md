@@ -30,7 +30,7 @@ each climate decides what is better today: to walk, or to look for a sign of tig
 - A question has 3 answers. The right one gives 2 points. The card always says why. A rival is right in 40% of the cases.
 - Your cards come back when your own tiger is there, or as soon as you have read a sign. The rivals finish their walk while
   you choose, and run when they are far behind. A tiger runs when the way is
-  long (4.8 m a second), and trots for the last few metres. Only the last round waits for all three. If a rival has not yet come to its
+  long (6 m a second), and trots for the last few metres. Only the last round waits for all three. If a rival has not yet come to its
   question or its sign when you play again, it gets the points at that moment.
 - The game ends after the round in which the first tiger gets home: 9, 6 and 4 points for the places. Most points win.
 - Stars: win; find 6 signs; answer 2 questions right. Badges: First one home, Four climates, A very good nose (9 signs),
@@ -56,6 +56,7 @@ What is far away has simpler shapes. A phone draws 400,000 triangles or fewer, a
 
 ## Changes
 
+- All tigers of the players are about 25% faster: walk 1.6, trot 3, run 4.5 and 6 m a second.
 - The card "How to play" starts with how you win, and says what gives points.
 - Ticket 002: a shorter wait between two cards. Before, each round waited until all three tigers stood still.
 - The first version on the platform. The rules, the facts and the look are the same as before. New: stars, badges, best runs,
