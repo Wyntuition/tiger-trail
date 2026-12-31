@@ -1,7 +1,7 @@
 # Tiger Trail (`trail`)
 
 - **Status:** as built
-- **Ticket:** [001](../work/001-on-the-platform.md)
+- **Ticket:** [001](../work/001-on-the-platform.md), [006](../work/006-clear-board.md)
 - **Player guide:** `guides/guides.json`, mode `trail`
 - **Code:** `js/scenes/trail.js` (a round), `js/trail/rules.js` (the board game), `js/trail/walks.js` (how tigers walk),
   `js/trail/picture.js`, `world.js`, `stones.js`, `tiger.js` (what you see), `js/trail/table.js` (cards and points),
@@ -22,9 +22,9 @@ each climate decides what is better today: to walk, or to look for a sign of tig
 ## Rules
 
 - The trail has 64 spaces in 5 colours. Every sixth space has a paw: there you get a question.
-- In each round all three tigers do one thing at the same time: play a card, or track.
-- You hold 2 cards. A card walks to the next space of its colour, a double card (22%) to the second one. Then you get a new card.
-- Track: you leave the trail and look for the next sign of this climate. Each tiger can find 3 signs in each climate.
+- In each round all three tigers do one thing at the same time: play a card, or look for a sign ("track" in the code).
+- You hold 2 cards. A card walks to the next space of its colour, a card with two fields (22%, "Second red") to the second one. Then you get a new card.
+- Find a sign: you leave the trail and look for the next sign of this climate. Each tiger can find 3 signs in each climate.
   A sign gives 1 point and 2 new cards. "Follow the scent for me" walks there without you.
 - The weather changes after 2 rounds. Weather for walking: a card goes 2 spaces more. Weather for tracking: a sign gives 2 points.
 - A question has 3 answers. The right one gives 2 points. The card always says why. A rival is right in 40% of the cases.
@@ -43,8 +43,20 @@ each climate decides what is better today: to walk, or to look for a sign of tig
 
 ## Screen
 
-Points of the three tigers and the weather top left, the way home top middle with a dot for each rival, Journal and pause top
-right, the cards at the bottom. A light stands over the two spaces that your cards reach. A card with a question or a sign
+Points of the three tigers and the weather top left, Journal and pause top right, the cards at the bottom.
+Top middle is the whole board as a strip: 64 spaces in their colours, a dot on a space with a question, a pawn for each tiger, and a
+white edge round the two spaces that your cards reach. In the world a light and the name of the card stand over them.
+
+- A space with a paw is light, because no card has its colour.
+- One line over the cards says whose turn it is. For a new player it says what a card does, and what the weather changes.
+- In good weather for walking a card says "4 + 2 spaces", so that you see why you do not stop on its colour. The cards that the
+  weather helps say "Good now".
+- After you play, the line says what all three tigers do: "You walk 6 spaces. Kofi walks 4. Asha looks for a sign."
+- When you come back from a sign, the camera shows the board while your tiger walks back.
+
+Nothing covers your tiger. Tall grass lies down around it, and between it and the camera. A tree, a bush or a rock there gets clear
+like glass, with a soft edge. Never draw this with dots.
+ A card with a question or a sign
 never covers your tiger: the picture moves up, or to the side on a phone held sideways.
 
 What is far away has simpler shapes. A phone draws 400,000 triangles or fewer, a computer 1,000,000 or fewer.
@@ -57,6 +69,8 @@ What is far away has simpler shapes. A phone draws 400,000 triangles or fewer, a
 
 ## Changes
 
+- Ticket 006: a board as a strip, a line for each turn, and cards that say what they do. Before, new players did not see the board game.
+- Ticket 006: plants in the way lie down or get clear. Before, they broke up into dots.
 - All tigers of the players are about 25% faster: walk 1.6, trot 3, run 4.5 and 6 m a second.
 - The card "How to play" starts with how you win, and says what gives points.
 - Ticket 002: a shorter wait between two cards. Before, each round waited until all three tigers stood still.

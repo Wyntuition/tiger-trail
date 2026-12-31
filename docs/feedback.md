@@ -5,6 +5,8 @@ the same wish must not have to be said twice. When a line is true for every game
 
 | Date | Scene | The owner said | What changed |
 |---|---|---|---|
+| 2026-12-31 | trail | "It is unclear how to play the board game part, enhance" | The whole board is at the top. A line says whose turn it is and what everybody did. Cards say what they do |
+| 2026-12-31 | trail | "Fix the weird graphics overlap when walking into foliage" | Grass lies down, and trees and bushes in the way get clear like glass. No dots |
 | 2026-12-31 | trail | "Make the tiger move a bit faster too" | About 25% faster, and they start and turn sooner. The feet still do not slide |
 | 2026-12-31 | trail | "Say how to win the game in how to play" | The card starts with how you win, and each line that gives points says how many |
 | 2026-12-31 | trail | "Go", to a shorter wait between two cards | The cards come back when the player's own tiger is there. Tigers run when the way is long |
