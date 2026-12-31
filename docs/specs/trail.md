@@ -51,6 +51,8 @@ white edge round the two spaces that your cards reach. In the world a light and 
 - One line over the cards says whose turn it is. For a new player it says what a card does, and what the weather changes.
 - In good weather for walking a card says "4 + 2 spaces", so that you see why you do not stop on its colour. The cards that the
   weather helps say "Good now".
+- Only the card that you played is replaced: it goes away, the others stay in place, and the new one comes in with "New" on it.
+  After a sign both colour cards are new.
 - After you play, the line says what all three tigers do: "You walk 6 spaces. Kofi walks 4. Asha looks for a sign."
 - When you come back from a sign, the camera shows the board while your tiger walks back.
 
