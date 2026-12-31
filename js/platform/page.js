@@ -57,7 +57,7 @@ function sparks() {
       layer.append(n);
       const to = `translate(${Math.cos(a) * far}px,${Math.sin(a) * far - b.up * 60}px)`;
       const path = [{ transform: 'none', opacity: 1 }, { transform: to, opacity: 1, offset: 0.6 }, { transform: `${to} translateY(26px) scale(.3)`, opacity: 0 }];
-      n.animate(path, { duration: 500 + Math.random() * 400, easing: 'cubic-bezier(.1,.7,.4,1)' }).onfinish = () => n.remove();
+      n.animate(path, { duration: (500 + Math.random() * 400) * b.life, easing: 'cubic-bezier(.1,.7,.4,1)' }).onfinish = () => n.remove();
     }
   }
 }

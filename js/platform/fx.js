@@ -1,6 +1,6 @@
 // Effects that make a hit or a catch feel real: sparks, shake, a flash, a buzz. Looks only: the rules call them, and
 // they never change the state, so a test run is the same with and without them.
-//   burst([x, y], { colour, n, push, up, size })   2D, in the scene's own px. The scene draws them: drawBursts(g)
+//   burst([x, y], { colour, n, push, up, size, life })   2D, in the scene's own px. The scene draws them: drawBursts(g)
 //   burst([x, y, z], { ... })                      3D, in the world's units. The 3D view draws them by itself
 //   burst('.me', { ... })                          page: at this element. The page view draws them by itself
 //   shake(1)     1 = a bump, 3 = a crash
@@ -15,7 +15,7 @@ const rand = core.rng(7); // its own random numbers, so that test pictures are t
 const queue = [];
 const bits = []; // the 2D ones
 export function burst(at, opt = {}) {
-  if (queue.length < 60) queue.push({ at, colour: '#ffd257', n: 14, push: 1, up: 0, size: 1, ...opt });
+  if (queue.length < 60) queue.push({ at, colour: '#ffd257', n: 14, push: 1, up: 0, size: 1, life: 1, ...opt });
 }
 // the 3D view takes the new ones here
 export const take = () => queue.splice(0).slice(-14);
@@ -25,7 +25,7 @@ function sparks2d() {
     if (b.at.length > 2) continue;
     for (let i = 0; i < (calm ? b.n / 3 : b.n) && bits.length < 400; i++) {
       const a = rand() * 6.283, v = (0.3 + rand() * 0.7) * 330 * b.push;
-      bits.push({ x: b.at[0], y: b.at[1], vx: Math.cos(a) * v, vy: Math.sin(a) * v - b.up * 330, life: 0.35 + rand() * 0.45, r: (2 + rand() * 4) * b.size, colour: b.colour });
+      bits.push({ x: b.at[0], y: b.at[1], vx: Math.cos(a) * v, vy: Math.sin(a) * v - b.up * 330, life: (0.35 + rand() * 0.45) * b.life, r: (2 + rand() * 4) * b.size, colour: b.colour });
     }
   }
 }

@@ -73,6 +73,8 @@ const check = (id, what, run) => checks.push({ id, what, run });
 // A game may have its own home and pause screens (screens: false in js/game.js). Then these checks look at less.
 const ownScreens = (page) => page.evaluate(() => document.body.dataset.screens === 'own');
 const OWN = 'the game has its own screens';
+// Big models load slowly, and more so with four pages at the same time. It looks by the clock: a slow page has few frames
+const ready = (page) => page.waitForFunction(() => window.game && window.game.ready, null, { timeout: 60000, polling: 40 }).catch(() => {});
 
 check('boot.load', 'The page loads with ?test=1, the test hook is ready, no errors', async ({ open }) => {
   const { page, errs } = await open('?test=1');
@@ -101,7 +103,9 @@ check('boot.keys', 'T changes the art style, but not in a run; each scene has a 
   await page.keyboard.press('Escape'); await page.keyboard.press('t');
   const after = await look(), n = await page.locator('nav#scenes button').count(), one = await page.evaluate(() => window.game.styles.length < 2);
   if (own) return { ok: before !== run || run !== after, detail: OWN };
-  const bad = [before !== run && 'T, P or a number changes the game in a run', run === after && !one && 'T does nothing on the pause screen', n !== SCENES.length && `${n} scene buttons`].filter(Boolean);
+  const bad = [
+    before !== run && 'T, P or a number changes the game in a run', run === after && !one && 'T does nothing on the pause screen', n !== SCENES.length && `${n} scene buttons`,
+  ].filter(Boolean);
   return { ok: !bad.length, detail: bad.join('; ') || `${run} -> ${after}, ${n} scene buttons` };
 });
 check('boot.restart', 'Restart puts the scene back to its start state', async ({ open }) => {
@@ -257,7 +261,7 @@ for (const id of SCENES) {
   check(`players.${id}`, `${id}: skill matters, a beginner gets time to learn, a good player gets something to do all the time`, async ({ open, bots }) => {
     const bot = bots[id] || {};
     if (!bot.act) return { ok: true, detail: 'not tested: the bot has win() only; add act(g) to test kinds of players' };
-    const { page, errs } = await open(`?test=1&mode=${id}`);
+    const { page, errs } = await open(`?test=1&mode=${id}`, UPRIGHT); // a phone: the thumb of a beginner misses by a part of the screen
     const fair = { careful: 0.8, beginner: 8, runs: 12, quiet: 8, ...bot.fair };
     const r = await playtest(page, bot, { runs: fair.runs });
     const bad = [], never = r.careful.levels.flatMap((w, i) => (w ? [] : [i + 1]));
@@ -266,6 +270,7 @@ for (const id of SCENES) {
     if (r.careful.wins <= r.masher.wins && r.careful.score <= r.masher.score) bad.push('pressing without looking is as good');
     if (r.beginner.sec < fair.beginner) bad.push(`a beginner lasts less than ${fair.beginner} s`);
     if (r.idle.wins > 0) bad.push('doing nothing can win');
+    if (r.holder.wins > 0.15) bad.push('holding one key wins'); // one time in 12 can be luck, against an opponent that makes mistakes
     if (r.careful.quiet > fair.quiet) bad.push(`a good player gets nothing for ${r.careful.quiet.toFixed(0)} s (points or a hit)`);
     // Easy, Normal, Hard: a beginner must get further on Easy than on Hard
     if (await page.evaluate(() => !!window.game.current.skills)) {
@@ -279,7 +284,95 @@ for (const id of SCENES) {
       if (far[0] <= far[1]) bad.push('Easy is not easier than Hard for a beginner');
     }
     const table = Object.entries(r).map(([k, v]) => `${k} ${Math.round(v.wins * 100)}% ${v.sec.toFixed(0)}s ${v.score}`).join(', ');
-    return { ok: !bad.length && !errs.length, detail: [bad.join('; ') || errs.join(' | '), table].filter(Boolean).join(': ') };
+    const hurt = ['average', 'beginner'].filter((k) => r[k].hurt.length).map((k) => `${k === 'average' ? 'Average players' : 'Beginners'} get hurt ${r[k].hurt.join(', ')}`).join('. ');
+    return { ok: !bad.length && !errs.length, detail: [bad.join('; ') || errs.join(' | '), table].filter(Boolean).join(': ') + (hurt && `. ${hurt}`) };
+  });
+  // The player must see the hero all the time. The bot plays each level one time, on three screens, and glance() moves the camera.
+  check(`inside.${id}`, `${id}: the hero stays in the picture, on a phone and on a computer`, async ({ open, bots }) => {
+    const bot = bots[id] || {}, limit = 0.5; // s: a big jump may touch the edge for a moment
+    if (!bot.act) return { ok: true, detail: 'not tested: the bot has win() only' };
+    if (bot.inside === false) return { ok: true, detail: 'the bot says: the hero may leave the picture' };
+    const bad = [], names = [];
+    let worst = 0;
+    const errors = await Promise.all([['an upright phone', UPRIGHT], ['a phone on its side', PHONE], ['a computer', WINDOW]].map(async ([name, size]) => {
+      const { page, errs } = await open(`?test=1&mode=${id}`, { ...size, deviceScaleFactor: 0.25 }); // few pixels: nobody looks at them
+      const all = await page.evaluate(`(async () => {
+        const g = window.game, s = g.current, act = ${source(bot)}, { hand } = await import('./js/platform/hand.js'), out = [];
+        for (let level = 0; level < g.levels; level++) {
+          if (s.pick) s.pick(level);
+          hand.hero = null; g.reset(1);
+          let gone = 0;
+          const r = { level: level + 1, gone: 0, when: 0, seen: false };
+          for (let i = 0; i < 60 * 150 && !g.state.over; i += 3) {
+            for (let k = 0; k < 3; k++) { act(g); g.step(1); }
+            const at = g.glance(3), { VW, VH } = g.core;
+            r.seen ||= !!at;
+            if (!r.seen || (at && at[0] > VW * 0.02 && at[0] < VW * 0.98 && at[1] > VH * 0.02 && at[1] < VH * 0.98)) { gone = 0; continue; }
+            gone += 3;
+            if (gone > r.gone) { r.gone = gone; r.when = i; }
+          }
+          for (const k in g.keys) g.release(k);
+          g.lift();
+          out.push(r);
+        }
+        return out;
+      })()`);
+      if (all.some((r) => r.seen)) names.push(name);
+      for (const r of all) {
+        worst = Math.max(worst, r.gone / 60);
+        if (r.gone / 60 > limit) bad.push(`${name}${all.length > 1 ? `, level ${r.level}` : ''}: ${(r.gone / 60).toFixed(1)} s, ${Math.round(r.when / 60)} s after the start`);
+      }
+      return errs;
+    }));
+    if (!names.length) return { ok: !errors.flat().length, detail: errors.flat().join(' | ') || 'nobody says where the hero is. If there is one: hand.hero = [x, y] in draw(), or world.spot([x, y, z]) in pose()' };
+    return { ok: !bad.length && !errors.flat().length, detail: bad.length ? 'out of the picture on ' + bad.join('; ') : errors.flat().join(' | ') || `out of it for ${worst.toFixed(1)} s at most` };
+  });
+  // A player looks at the hero and at the way ahead, not at words. The bot plays each level as somebody who knows all the moves.
+  check(`words.${id}`, `${id}: few words on the screen during a run, and none where the player looks`, async ({ open, bots }) => {
+    const bot = bots[id] || {}, limit = { words: 0.5, middle: 0.1, ...bot.words };
+    if (!bot.act) return { ok: true, detail: 'not tested: the bot has win() only' };
+    const runs = await Promise.all([['an upright phone', UPRIGHT], ['a computer', WINDOW]].map(async ([name, size]) => {
+      const { page, errs } = await open(`?test=1&mode=${id}`, { ...size, deviceScaleFactor: 0.25 });
+      const all = await page.evaluate(`(async () => {
+        const g = window.game, s = g.current, act = ${source(bot)}, { waits } = await import('./js/platform/hud.js'), out = [];
+        if (!s.hud || waits(s)) return null;
+        if (s.run) s.run.teach = () => false;
+        const seen = (n) => { const r = n.getBoundingClientRect(); return n.textContent.trim() && r.width ? (r.top + r.bottom) / 2 / innerHeight : 0; };
+        for (let level = 0; level < g.levels; level++) {
+          if (s.pick) s.pick(level);
+          g.reset(1);
+          const r = { level: level + 1, looks: 0, words: 0, middle: 0, most: 0, said: {} };
+          for (let i = 0; i < 60 * 150 && !g.state.over; i += 6) {
+            for (let k = 0; k < 6; k++) { act(g); g.step(1); }
+            g.render();
+            const lines = [...document.querySelectorAll('#hud :is(.gains > *, .line > *, .banner.go, .say)')]
+              .map((n) => [seen(n), n.textContent]).filter(([at]) => at > 0);
+            r.looks++; r.words += +!!lines.length; r.most = Math.max(r.most, lines.length); r.middle += +lines.some(([at]) => at > 0.25 && at < 0.75);
+            for (const [, text] of lines) r.said[text.replace(/ \\+.*/, '')] = (r.said[text.replace(/ \\+.*/, '')] || 0) + 1;
+          }
+          for (const k in g.keys) g.release(k);
+          g.lift();
+          out.push(r);
+        }
+        return out;
+      })()`);
+      return { name, errs, all };
+    }));
+    const errors = runs.flatMap((o) => o.errs);
+    if (!runs[0].all) return { ok: !errors.length, detail: errors.join(' | ') || 'nothing runs at the player here (ready: false or hand: false), so there is time to read' };
+    const bad = [], share = (r, k) => r[k] / (r.looks || 1), pc = (v) => `${Math.round(v * 100)}%`;
+    const every = runs.flatMap((o) => o.all);
+    for (const { name, all } of runs) {
+      for (const r of all) {
+        const place = `${name}${all.length > 1 ? `, level ${r.level}` : ''}`;
+        const top = Object.entries(r.said).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `"${k}" ${(v / 10).toFixed(1)} s`).join(', ');
+        if (share(r, 'words') > limit.words) bad.push(`${place}: words for ${pc(share(r, 'words'))} of the run (${top})`);
+        if (share(r, 'middle') > limit.middle) bad.push(`${place}: words in the middle of the picture for ${pc(share(r, 'middle'))} of the run (${top})`);
+      }
+    }
+    const worst = (k) => pc(Math.max(...every.map((r) => share(r, k)))), most = Math.max(...every.map((r) => r.most));
+    const good = `words for ${worst('words')} of a run at most, ${most} at a time, in the middle for ${worst('middle')}`;
+    return { ok: !bad.length && !errors.length, detail: bad.join('; ') || errors.join(' | ') || good };
   });
   // A real finger on the screen (not game.tap()): something in the state must change because of it.
   check(`touch.${id}`, `${id}: a finger on a phone changes the game`, async ({ open }) => {
@@ -292,20 +385,25 @@ for (const id of SCENES) {
       if (s.view === 'page') out.push({ name: 'a button', at: mid(button || document.body) });
       if (t.pad) out.push({ name: 'the pad', at: mid(document.querySelector('[data-pad]'), 0.85) });
       if (t.stick) out.push({ name: 'the stick', at: mid(g.core.cv, 0.25), drag: true });
+      if (t.run) for (const [name, n, fx] of [['the left end', '.runner', 0.2], ['the right end', '.runner', 0.8]]) out.push({ name, at: mid(document.querySelector(n), fx) });
+      if (t.run) out.push({ name: 'a tap on the right', at: mid(g.core.cv, 0.8) });
       for (const b of t.buttons || []) out.push({ name: 'button ' + (b.key || b), at: mid(document.querySelector(`[data-hold="${b.key || b}"]`)) });
       if (s.tap || s.pointerDown) out.push({ name: 'the canvas', at: mid(g.core.cv) });
       // one finger (hand.js): a tap or a drag must do something
-      if (s.hand && s.view !== 'page' && !t.stick) out.push({ name: 'a tap or a drag', at: mid(g.core.cv), also: true });
+      if (s.hand && s.view !== 'page' && !t.stick && !t.run) out.push({ name: 'a tap or a drag', at: mid(g.core.cv), also: true });
       return out;
     });
     if (!spots.length) return { ok: false, detail: 'no touch control: set hand, touch, tap, pointerDown or view: page' };
     const cdp = await page.context().newCDPSession(page), dead = [];
     const steps = (n) => page.evaluate((n) => window.game.step(n), n), state = () => page.evaluate(() => JSON.stringify(window.game.state));
-    const run = async (spot, drag) => {
-      await page.evaluate(() => { const g = window.game; g.reset(); g.step(1); });
+    // early: the finger is on the glass before the run begins. way: how far it slides, in css px
+    const run = async (spot, drag, { early = false, way = [20, 40, 60] } = {}) => {
+      await page.evaluate((early) => { const g = window.game; g.reset(); g.step(1); g.core.setPaused(early); }, early);
       const send = (type, dx = 0) => spot && cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: spot[0] + dx, y: spot[1] - dx / 2 }] });
-      await send('touchStart'); await page.waitForTimeout(120); await steps(6);
-      if (drag) for (const dx of [20, 40, 60]) { await send('touchMove', dx); await steps(2); }
+      await send('touchStart'); await page.waitForTimeout(120);
+      if (early) await page.evaluate(() => window.game.core.setPaused(false));
+      await steps(6);
+      if (drag) for (const dx of way) { await send('touchMove', dx); await steps(2); }
       await steps(6);
       await send('touchEnd'); await page.waitForTimeout(60); await steps(drag ? 4 : 10);
       return state();
@@ -313,6 +411,43 @@ for (const id of SCENES) {
     const still = await run(null, false), stillDrag = await run(null, true);
     const works = async (o) => (o.drag ? await run(o.at, true) !== stillDrag : await run(o.at) !== still || (o.also && await run(o.at, true) !== stillDrag));
     for (const o of spots) if (!o.at || !await works(o)) dead.push(o.name);
+    // a thumb that waits on the glass for the start must count when the run begins
+    const waits = !dead.length && spots.find((o) => ['the left end', 'the stick', 'a tap or a drag'].includes(o.name));
+    if (waits && await run(waits.at, true) !== await run(waits.at, true, { way: [0, 0, 0] })) { // a game that only wants taps does not steer
+      if (await run(waits.at, true, { early: true }) === stillDrag) dead.push('a thumb that waits for the start'); else spots.push({ name: 'a thumb that waits for the start' });
+    }
+    // a thumb that runs comes down anywhere, and a small slide back turns the hero round. A short tap there jumps too (slide.js)
+    const slides = await page.evaluate(async () => {
+      const g = window.game, { hand } = await import('./js/platform/hand.js'), px = 1 / g.core.cv.getBoundingClientRect().width;
+      if (!(g.current.touch || {}).run) return null;
+      g.reset(); g.step(1);
+      let x = 0.3;
+      const to = (dx) => { for (let i = 0; i < 4; i++) { x += dx * px / 4; g.finger.move(x, 0.55); g.step(2); } return hand.dir; };
+      g.finger.down(x, 0.55); g.step(8);
+      const got = [Math.abs(hand.dir), to(20), to(-14), to(14)].join();
+      g.finger.up(); g.step(2);
+      const stops = Math.abs(hand.dir);
+      g.step(20); g.finger.down(0.3, 0.4); g.step(5); g.finger.up(); g.step(1);
+      return [got, stops, hand.hit ? 'jump' : 'no jump'].join();
+    });
+    if (slides && slides !== '1,1,-1,1,0,jump') dead.push(`a slide of the left thumb (hold, right, back, right, let go, a short tap: ${slides})`);
+    if (slides) spots.push({ name: 'a slide to and fro' }, { name: 'a short tap on the left' });
+    // a thumb that steers a rider: a slow slide steers and is no trick, a flick is one until the finger goes up, a short tap jumps (stroke.js)
+    const ride = await page.evaluate(async () => {
+      const g = window.game, { hand } = await import('./js/platform/hand.js'), r = g.core.cv.getBoundingClientRect(), got = [];
+      if (!(g.current.touch || {}).ride) return null;
+      g.reset(); g.step(1);
+      let x = 200, y = 500;
+      const to = (w, h, n) => { for (let i = 0; i < n; i++) { x += w / n; y += h / n; g.finger.move(x / r.width, y / r.height); g.step(1); if (hand.stroke) got.push(hand.stroke.join(':')); } };
+      g.finger.down(x / r.width, y / r.height); g.step(9);
+      to(46, 0, 30); got.push('steers ' + hand.dir);
+      g.step(9); to(-70, -70, 6); got.push(hand.kept ? 'goes on' : 'ends');
+      g.finger.up(); g.step(1); got.push(hand.kept ? 'goes on' : 'ends', hand.dir);
+      g.step(20); g.finger.down(0.7, 0.6); g.step(5); g.finger.up(); g.step(1); got.push(hand.hit ? 'jump' : 'no jump');
+      return got.join(', ');
+    });
+    if (ride && ride !== 'steers 1, -1:-1, goes on, ends, 0, jump') dead.push(`a thumb that steers and flicks (${ride})`);
+    if (ride) spots.push({ name: 'a flick for a trick' }, { name: 'a short tap' });
     return { ok: !dead.length && !errs.length, detail: dead.length ? 'nothing happens: ' + dead.join(', ') : errs.join(' | ') || spots.map((o) => o.name).join(', ') };
   });
   // A real mouse in a computer window: a move, a click or a drag must do something. A scene that asks only for keys on a computer (tap) is fine.
@@ -350,7 +485,8 @@ for (const id of SCENES) {
       const g = window.game, { hand } = await import('./js/platform/hand.js'), r = g.core.cv.getBoundingClientRect();
       g.reset(); g.step(1); g.render();
       const [x, y] = hand.hero || [g.core.VW / 2, g.core.VH / 2];
-      return +((g.current.touch || {}).stick || 0) === 1 ? [-60, 60].map((d) => [r.left + x / g.core.VW * r.width + d, r.top + y / g.core.VH * r.height]) : null;
+      const { stick, run, ride } = g.current.touch || {};
+      return +stick === 1 || run || ride ? [-60, 60].map((d) => [r.left + x / g.core.VW * r.width + d, r.top + y / g.core.VH * r.height]) : null;
     });
     const same = sides && await run(sides[0], !looks) === await run(sides[1], !looks);
     const lost = !same ? '' : looks ? 'a click on the ground does nothing: use hand.place, and say land(x, z) in the scene'
@@ -451,35 +587,60 @@ const screenNow = (page) => page.evaluate(() => {
   }).map((b) => 'cannot reach ' + (b.id || b.textContent));
   return { name, bad: [...wide, ...bad] };
 });
-check('screens.start', 'The game opens on the home screen; Play starts it; a link with ?mode= goes straight in', async ({ open }) => {
+check('screens.start', 'The game opens on the home screen; Play and then Start begin a run; a link with ?mode= opens the card of that scene', async ({ open }) => {
   const plain = await open('');
   await plain.page.waitForFunction(() => document.body.dataset.screens || document.body.dataset.screen !== undefined, null, { timeout: 20000 }).catch(() => {});
   if (await ownScreens(plain.page)) return { ok: !plain.errs.length, detail: plain.errs.join(' | ') || OWN };
   const first = await plain.page.evaluate(() => document.body.dataset.screen);
   await plain.page.click('#bPlay');
-  if (await plain.page.locator('#bStart').isVisible()) await plain.page.click('#bStart');
+  const card = await plain.page.evaluate(() => document.body.dataset.screen);
+  await plain.page.click('#bStart');
   const after = await plain.page.evaluate(() => document.body.dataset.screen);
   const link = await open(`?mode=${SCENES[0]}`), direct = await link.page.evaluate(() => document.body.dataset.screen);
   const errs = [...plain.errs, ...link.errs];
-  return { ok: first === 'home' && after === '' && direct === '' && !errs.length, detail: errs.join(' | ') || `opens on "${first}", after Play "${after}", with ?mode= "${direct}"` };
+  return { ok: first === 'home' && card === 'intro' && after === '' && direct === 'intro' && !errs.length, detail: errs.join(' | ') || `opens on "${first}", after Play "${card}", after Start "${after}", with ?mode= "${direct}"` };
 });
-check('screens.intro', 'With several scenes, the first visit to each one says how to play, once', async ({ open }) => {
-  if (SCENES.length < 2) return { ok: true, detail: 'one scene: the home screen says how to play' };
-  const { page, errs } = await open('?test=1&home=1'), bad = [];
-  if (await ownScreens(page)) return { ok: !errs.length, detail: errs.join(' | ') || OWN };
-  for (const [i, id] of (await page.evaluate(() => window.game.scenes)).entries()) {
-    const b = page.locator('nav#scenes button').nth(i);
-    await b.click();
-    const s = await screenNow(page), words = await page.locator('section.screen:not([hidden]) .how').innerText().catch(() => '');
-    if (s.name !== 'intro' || !words) { bad.push(`${id}: no how-to-play card`); continue; }
-    await page.click('#bStart'); await page.click('#bPause'); await page.click('#bHome'); await b.click();
-    // with levels the card is where you choose one, so it always comes
-    const levels = await page.evaluate((id) => !!window.game.core.getScene(id).levels, id), again = (await screenNow(page)).name === 'intro';
-    if (again !== levels) bad.push(`${id}: ${levels ? 'no choice of levels' : 'the card comes back'}`);
-    if (levels) { await page.click('#bBack'); continue; }
-    await page.click('#bPause'); await page.click('#bHome');
+check('screens.intro', 'Each scene says how to play before a run from the home screen, in a few words, and the game waits for Start', async ({ open, shots }) => {
+  const bad = [];
+  for (const [kind, size] of [['phone', PHONE], ['upright', UPRIGHT], ['computer', undefined]]) {
+    const { page, errs } = await open('?test=1&home=1', size), touch = kind !== 'computer';
+    if (await ownScreens(page)) return { ok: !errs.length, detail: errs.join(' | ') || OWN };
+    const ids = await page.evaluate(() => window.game.scenes), press = (q) => (touch ? page.locator(q).tap() : page.locator(q).click());
+    for (const [i, id] of ids.entries()) {
+      const play = ids.length > 1 ? `nav#scenes button:nth-child(${i + 1})` : '#bPlay', say = (what) => bad.push(`${id} (${kind}): ${what}`);
+      const name = async () => (await screenNow(page)).name;
+      if (touch) await press(play); else await page.locator(play).dblclick(); // the second click must not press Start
+      if (await name() !== 'intro') { say('no how-to-play card'); break; }
+      const r = await page.evaluate(() => {
+        const g = window.game, box = document.querySelector('.screen:not([hidden])'), was = JSON.stringify(g.state), b = box.querySelector('#bStart').getBoundingClientRect();
+        g.step(60);
+        const text = (q) => [...box.querySelectorAll(q)].map((n) => n.textContent.trim());
+        return { still: JSON.stringify(g.state) === was, aim: text('.how p')[0], keys: text('.keys dt'), does: text('.keys dd'), seen: b.top >= 0 && b.bottom <= innerHeight };
+      });
+      if (!r.still) say('the game runs behind the card');
+      if (!touch) { // Enter that is held since Play must not press Start
+        await press('#bBack'); await page.locator(play).focus();
+        await page.keyboard.down('Enter');
+        for (let k = 0; k < 6; k++) { await page.waitForTimeout(100); await page.keyboard.down('Enter'); }
+        await page.keyboard.up('Enter');
+        if (await name() !== 'intro') { say('Enter that is held skips the card'); break; }
+      }
+      if (!r.keys.length) say('say the controls in how()');
+      if (r.keys.length > 4) say(`${r.keys.length} controls: four at most`);
+      if (!r.aim || r.aim.length > 60) say(`aim() has ${r.aim.length} letters: 1 to 60`);
+      for (const t of [...r.keys, ...r.does]) if (!t || t.length > 40) say(`"${t}" has ${t.length} letters: 1 to 40`);
+      if (!r.seen) say('Start is not on the screen');
+      await page.screenshot({ path: join(shots, `how-${id}-${kind}.png`) });
+      await press('#bStart'); await press('#bPause'); await press('#bHome'); await press(play);
+      // the run waits: go on with it. With several scenes and levels the card is where you choose one, so it always comes
+      const choose = ids.length > 1 && await page.evaluate((id) => !!window.game.core.getScene(id).levels, id);
+      if ((await name() === 'intro') !== choose) say(choose ? 'no choice of levels' : 'the card comes back after Continue');
+      if (choose) { await press('#bBack'); continue; }
+      await press('#bPause'); await press('#bHome');
+    }
+    bad.push(...errs);
   }
-  return { ok: !bad.length && !errs.length, detail: bad.join('; ') || errs.join(' | ') || 'each card shows once' };
+  return { ok: !bad.length, detail: bad.join('; ') || 'on a phone held both ways and on a computer' };
 });
 check('screens.pause', 'Pause stops the game and input, Resume goes on from the same place, Escape does both, R asks first', async ({ open }) => {
   const { page, errs } = await open('?test=1');
@@ -498,6 +659,20 @@ check('screens.pause', 'Pause stops the game and input, Resume goes on from the 
   const ok = opened === 'pause' && held && same && esc === 'pause' && back === '' && asks;
   return { ok: ok && !errs.length, detail: errs.join(' | ') || (ok ? 'stops and goes on' : JSON.stringify({ opened, held, same, esc, back, asks })) };
 });
+check('screens.options', 'A choice of the game itself (options in js/game.js) can be taken, and it is still there after a reload', async ({ open }) => {
+  const { page, errs } = await open('?test=1&home=1', PHONE), bad = [];
+  if (await ownScreens(page)) return { ok: !errs.length, detail: errs.join(' | ') || OWN };
+  const last = page.locator('.screen:not([hidden]) .option:not([hidden]) [role=group] button:last-child'), names = await last.allTextContents();
+  const taken = () => last.evaluateAll((all) => all.map((b) => b.getAttribute('aria-pressed') === 'true'));
+  for (let i = 0; i < names.length; i++) await last.nth(i).tap();
+  (await taken()).forEach((yes, i) => { if (!yes) bad.push(`"${names[i]}" cannot be chosen`); });
+  if (names.length) {
+    await page.reload();
+    await ready(page);
+    (await taken()).forEach((yes, i) => { if (!yes) bad.push(`"${names[i]}" is lost after a reload`); });
+  }
+  return { ok: !bad.length && !errs.length, detail: [...bad, ...errs].join(' | ') || (names.length ? `takes and keeps ${names.join(', ')}` : 'the game has no choice of its own') };
+});
 check('screens.best', 'Best runs: a run is in the list, a player can type a name, and the letters do not work as game keys', async ({ open, shots }) => {
   const bad = [];
   for (const size of [PHONE, UPRIGHT]) {
@@ -511,7 +686,7 @@ check('screens.best', 'Best runs: a run is in the list, a player can type a name
     });
     if (!played) return { ok: true, detail: 'not made with makeRun()' };
     await page.reload(); // the list is kept
-    await page.waitForFunction(() => window.game && window.game.ready, null, { timeout: 40000 });
+    await ready(page);
     const style = await page.evaluate(() => window.game.style);
     await page.tap('#bBest');
     await page.fill('#newName', ''); await page.type('#newName', 'Pat R'); await page.press('#newName', 'Enter');
@@ -550,7 +725,7 @@ for (const [kind, way, size] of SIZES) {
     if (!own) {
       await look('home'); await large('#bPlay');
       await press('#bPlay');
-      if (await page.locator('#bStart').isVisible()) { await look('intro'); await press('#bStart'); }
+      await look('intro'); await large('#bStart'); await press('#bStart');
     }
     const r = await page.evaluate(() => {
       window.game.render();
@@ -595,6 +770,7 @@ check('computer.slow', 'A slow device draws fewer pixels after two seconds, and 
 check('computer.inside', 'Inside another page, a click gives the keys to the game, and a click outside pauses it', async ({ open }) => {
   const { page, errs } = await open(`?mode=${SCENES[0]}`, { viewport: { width: 1100, height: 760 } }, null, true), game = page.frames()[1], bad = [];
   await game.waitForFunction(() => document.body.dataset.screens || document.body.dataset.screen !== undefined, null, { timeout: 20000 });
+  if (!await ownScreens(game)) await game.click('#bStart'); // the card that says how to play
   await game.evaluate(() => { window.keys = 0; addEventListener('keydown', () => { window.keys++; }); });
   await page.click('#chat');
   await page.mouse.click(500, 400);
@@ -603,7 +779,9 @@ check('computer.inside', 'Inside another page, a click gives the keys to the gam
   await page.click('#chat');
   const waits = await ownScreens(game) || await game.waitForFunction(() => document.body.dataset.screen === 'pause', null, { timeout: 2000 }).catch(() => null);
   if (!waits) bad.push('the game goes on without the player when they click outside');
-  return { ok: !bad.length && !errs.length, detail: bad.join('; ') || errs.join(' | ') || 'gets the keys, waits' };
+  // On a slow page the game gives the focus to a button long after the click. The browser says no and logs it, and nothing is lost
+  const wrong = errs.filter((e) => !e.includes('focus-without-user-activation'));
+  return { ok: !bad.length && !wrong.length, detail: bad.join('; ') || wrong.join(' | ') || 'gets the keys, waits' };
 });
 check('phone.same', 'The same presses give the same run on every screen shape (rules do not read the screen)', async ({ open }) => {
   const runs = [], bad = [];
@@ -685,13 +863,13 @@ async function runCheck(c) {
       return { page, errs };
     }
     const resp = await page.goto(base + path, { waitUntil: 'load' });
-    if (path.includes('test=1')) await page.waitForFunction(() => window.game && window.game.ready, null, { timeout: 40000, polling: 40 }).catch(() => {}); // big models load slowly
+    if (path.includes('test=1')) await ready(page);
     return { page, errs, resp };
   };
   const t = Date.now();
   let r;
   try { r = await c.run({ open, shots, bots }); } catch (e) { r = { ok: false, detail: 'crashed: ' + String(e.message).split('\n')[0] }; }
-  for (const cx of contexts) await cx.close();
+  for (const cx of contexts) await cx.close().catch(() => {}); // a busy browser may have closed it already: the other checks go on
   done.set(c, { id: c.id, what: c.what, ok: !!r.ok, detail: r.detail || '', ms: Date.now() - t });
   // print in the order of the list, as soon as the ones before are done
   while (results.length < todo.length && done.has(todo[results.length])) {
