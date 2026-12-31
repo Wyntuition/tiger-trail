@@ -81,7 +81,8 @@ function apart([a, b]) {
   if (top(low) < up + space) low.style.top = `${((up + space) / height) * 100}%`;
 }
 
-function deal(st) {
+// turn: a new round, so some cards can be new. When you only come back from the wild, they are the same
+function deal(st, turn) {
   const [p] = st.g.players, kind = R.weather(st.g, R.zoneOf(p));
   for (const c of n.cells) c.classList.remove('to');
   n.board.setAttribute('aria-label', inWords(st));
@@ -92,7 +93,7 @@ function deal(st) {
     n.cells[to].classList.add('to');
     card.style.setProperty('--c', css);
     // the card that you did not play stays where it is. st.fresh says which ones are new
-    const isNew = st.fresh[i];
+    const isNew = turn && st.fresh[i];
     card.classList.remove('gone', 'new'); if (isNew) { void card.offsetWidth; card.classList.add('new'); }
     card.replaceChildren(el('span', { class: c.dbl ? 'sw two' : 'sw' }, isNew ? el('em', {}, 'New') : ''), el('strong', {}, c.dbl ? `Second ${name.toLowerCase()}` : name), el('small', {}, far));
     card.classList.toggle('good', kind === 'travel');
@@ -119,7 +120,7 @@ export function show(scene, hidden) {
   const now = { run: st.g, round: st.g.round, choose };
   if (drawn.run !== now.run) drawn = { points: [0, 0, 0] };
   if (drawn.round !== now.round) weather(st);
-  if (choose && (!drawn.choose || drawn.round !== now.round)) deal(st);
+  if (choose && (!drawn.choose || drawn.dealt !== now.round)) { deal(st, drawn.dealt !== now.round); now.dealt = now.round; }
   Object.assign(drawn, now);
   if (n.root.dataset.phase !== phase) { n.root.dataset.phase = phase; n.hand.inert = !choose; n.bar.inert = phase !== 'track'; if (phase === 'resolve') st.fresh.forEach((gone, i) => n.cards[i].classList.toggle('gone', gone)); }
   n.root.classList.toggle('reads', !!st.card);
