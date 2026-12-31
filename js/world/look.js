@@ -22,6 +22,7 @@ export function haze(sun) {
 
 // time: seconds of wind. focus: where the hero is, seen from the camera (the world sets both in each frame)
 export const time = { value: 0 }, focus = { value: new THREE.Vector3(0, 0, -10) };
+export const water = { value: -100 }; // how high the water is
 const hero = { value: new THREE.Vector3() }; // the same place in the world
 export function lookAt(at, camera) { hero.value.copy(at); focus.value.copy(at).applyMatrix4(camera.matrixWorldInverse); }
 
@@ -37,7 +38,7 @@ export function see(mat, { sway, snow = 0, cold = [56, 66], glow = 0, box = 0, s
   mat.userData.look = { sway, snow, cold, glow, box, small, part };
   const leaf = !!mat.alphaTest, f1 = (n) => n.toFixed(2);
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = time; sh.uniforms.uFocus = focus; sh.uniforms.uHero = hero;
+    sh.uniforms.uTime = time; sh.uniforms.uFocus = focus; sh.uniforms.uHero = hero; sh.uniforms.uWater = water;
     sh.vertexShader = `uniform float uTime; uniform vec3 uHero; varying vec3 vWp; varying vec3 vOp; varying vec3 vOn;\n${sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vOp = position; vOn = normal;
       ${small ? `transformed *= 1.0 - smoothstep(${f1(small[0])}, ${f1(small[1])}, distance(cameraPosition.xz, instanceMatrix[3].xz));` : ''}
@@ -55,6 +56,7 @@ export function see(mat, { sway, snow = 0, cold = [56, 66], glow = 0, box = 0, s
         vec3 vp = -vViewPosition; float past = dot(vp, uFocus) / dot(uFocus, uFocus), k = clamp(past, 0.0, 1.0);
         float gap = length(vp - uFocus * k) - mix(0.7, 1.4, k);
         float solid = max(smoothstep(0.0, 0.9, gap), smoothstep(1.02, 1.12, past)) * smoothstep(1.4, 3.4, length(vp));
+        solid *= 1.0 - smoothstep(0.0, 0.7, uWater - vWp.y); // it is drawn over the water, so what stands in it fades with the depth
         if (solid < 0.02) discard;`)
         .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = solid;');
     }
@@ -85,7 +87,7 @@ export function see(mat, { sway, snow = 0, cold = [56, 66], glow = 0, box = 0, s
           * pow(max(dot(normalize(-vViewPosition), directionalLights[0].direction) * 0.5 + 0.5, 0.0), 3.0);
         #endif`);
     }
-    sh.fragmentShader = `uniform vec3 uFocus; varying vec3 vWp, vOp, vOn;\n${NOISE}\n${f}`;
+    sh.fragmentShader = `uniform vec3 uFocus; uniform float uWater; varying vec3 vWp, vOp, vOn;\n${NOISE}\n${f}`;
   };
   mat.customProgramCacheKey = () => JSON.stringify([sway, snow, cold, glow, box, small, part, pass, leaf]);
   return mat;

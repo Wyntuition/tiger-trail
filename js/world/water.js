@@ -23,7 +23,7 @@ export function makeWater(scene, { x: [x0, x1], z: [z0, z1], cells: [W, H], heig
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('bed', new THREE.Float32BufferAttribute(B, 1));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   g.setIndex(I);
-  const mat = new THREE.MeshPhysicalMaterial({ color: '#22463c', roughness: 0.07, transparent: true, envMapIntensity: 0.6, specularIntensity: 0.9 });
+  const mat = new THREE.MeshPhysicalMaterial({ color: '#22463c', roughness: 0.07, transparent: true, depthWrite: false, envMapIntensity: 0.6, specularIntensity: 0.9 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = time;
     sh.vertexShader = `attribute float bed; varying float vDeep; varying vec3 vW;\n${sh.vertexShader.replace('#include <begin_vertex>',

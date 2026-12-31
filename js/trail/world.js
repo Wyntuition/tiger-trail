@@ -3,7 +3,7 @@
 import { THREE } from '../platform/3d/view3d.js';
 import { TREES } from '../assets/trees.js';
 import * as L from './land.js';
-import { haze, lookAt, see, time } from '../world/look.js';
+import { haze, lookAt, see, time, water as surface } from '../world/look.js';
 import { makeSky } from '../world/sky.js';
 import { makeGround } from '../world/ground.js';
 import { makeWater } from '../world/water.js';
@@ -191,7 +191,7 @@ export async function makeWorld(world, light, rest) {
       field.look(camera, hero.set(...at));
       for (const g of groups) g.visible = g.boundingSphere.distanceToPoint(camera.position) < g.userData.most;
       ground.look(camera); ground.wet.value = now.rain;
-      water.position.y = ground.water.value = level + 0.02 * Math.sin(time.value * 0.7);
+      water.position.y = ground.water.value = surface.value = level + 0.02 * Math.sin(time.value * 0.7);
       sun.intensity = now.sun; sun.color.copy(now.sunC);
       fill.intensity = 1.15 + now.cloud * 0.8;
       scene.environmentIntensity = 0.36 - now.cloud * 0.08;
