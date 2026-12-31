@@ -4,7 +4,7 @@
 - **Priority:** medium
 - **Spec:** docs/specs/trail.md
 - **Depends on:** 001
-- **PR:**
+- **PR:** https://github.com/Wyntuition/tiger-trail/pull/3
 
 ## Why
 
