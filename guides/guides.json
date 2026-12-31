@@ -46,11 +46,11 @@
    "shots": [
     [
      "trail-1.webp",
-     "Play a card: the light shows where it brings you"
+     "Play a card: the light and the board at the top show where it brings you"
     ],
     [
      "trail-2.webp",
-     "Track: follow the gold scent"
+     "Find a sign: follow the gold scent"
     ],
     [
      "trail-3.webp",
@@ -88,10 +88,10 @@
      "items": [
       {
        "name": "Play a card",
-       "text": "You walk to the next space of that colour. A double card goes to the second one. You get a new card."
+       "text": "You walk to the next space of that colour. A card with two fields goes to the second one. You get a new card. The board at the top shows where each card brings you."
       },
       {
-       "name": "Track",
+       "name": "Find a sign",
        "text": "You leave the trail and find the next sign of this climate. You get points and 2 new cards. Each climate has 3 signs."
       },
       {
@@ -100,7 +100,7 @@
       },
       {
        "name": "The others",
-       "text": "Asha and Kofi play at the same time as you."
+       "text": "Asha and Kofi play at the same time as you. A line says what each one does."
       }
      ]
     },
@@ -109,11 +109,11 @@
      "items": [
       {
        "name": "Good for walking",
-       "text": "Every card goes 2 spaces more. A gold edge is on your cards."
+       "text": "Every card goes 2 spaces more: the card says 4 + 2 spaces. \"Good now\" is on your cards."
       },
       {
-       "name": "Good for tracking",
-       "text": "A sign is worth 2 points. The gold edge is on Track."
+       "name": "Good for signs",
+       "text": "A sign gives 2 points. \"Good now\" is on Find a sign."
       },
       {
        "name": "Next round",
@@ -126,7 +126,7 @@
      "items": [
       {
        "name": "A sign",
-       "text": "1 point, or 2 points in weather that is good for tracking."
+       "text": "1 point, or 2 points in weather that is good for signs."
       },
       {
        "name": "A question",
