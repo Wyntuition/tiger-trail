@@ -10,7 +10,15 @@ import { CAST } from './walks.js';
 import * as R from './rules.js';
 
 const RULE = { travel: 'Good for walking: cards go 2 spaces more', track: 'Good for signs: a sign gives 2 points' };
-const PAW = 'Spaces with a dot ask a question';
+// the board in words, for a player who hears the page
+const inWords = ({ g }) => {
+  const at = g.players.map(({ name, tile }) => `${name}: space ${tile + 1}`).join('. ');
+  const cards = g.players[0].hand.map((c) => {
+    const to = R.target(g, g.players[0], c), { special } = R.TILES[to];
+    return `${COLOURS[c.c].name} card: ${special === 'end' ? 'home' : `space ${to + 1}${special === 'tiger' ? ', a question' : ''}`}`;
+  }).join('. ');
+  return `The trail, ${R.N} spaces. ${at}. ${cards}.`;
+};
 const EDGE = 74, ROOF = 76; // px: half of the longest word, and the lower edge of the first word under the board
 const n = {};
 let drawn = {};
@@ -26,7 +34,7 @@ export function mount(root) {
     return cell;
   });
   n.pawns = CAST.map((c) => { const b = el('b'); b.style.setProperty('--c', c.css); return b; });
-  n.board = el('div', { class: 'board', role: 'img', 'aria-label': `The trail, ${R.N} spaces. ${PAW}` }, el('div', {}, ...n.cells, ...n.pawns), el('span', {}, 'Home'));
+  n.board = el('div', { class: 'board', role: 'img', 'aria-label': 'The trail' }, el('div', {}, ...n.cells, ...n.pawns), el('span', {}, 'Home'));
   n.weather = button('why', [n.name, n.rule, n.next], { class: 'weather' });
   const book = el('button', { type: 'button', class: 'book' }, 'Journal');
   book.addEventListener('click', () => hooks.open('journal'));
@@ -72,6 +80,7 @@ function apart([a, b]) {
 function deal(st) {
   const [p] = st.g.players, kind = R.weather(st.g, R.zoneOf(p));
   for (const c of n.cells) c.classList.remove('to');
+  n.board.setAttribute('aria-label', inWords(st));
   p.hand.forEach((c, i) => {
     const to = R.target(st.g, p, c), { special } = R.TILES[to], steps = to - p.tile, { name, css } = COLOURS[c.c], card = n.cards[i];
     const count = kind === 'travel' ? `${steps - R.EXTRA} + ${R.EXTRA} spaces` : `${steps} space${steps > 1 ? 's' : ''}`;
