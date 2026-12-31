@@ -54,3 +54,4 @@ What to do. A short list is fine.
 | [003](003-all-nine-tigers.md) | All nine tigers | idea | low |
 | [004](004-real-phone.md) | Play it on a real phone | todo | high |
 | [005](005-how-to-play-first.md) | Say how to play before the game starts | done | high |
+| [006](006-clear-board.md) | A clear board game, and a clear view in plants | doing | high |

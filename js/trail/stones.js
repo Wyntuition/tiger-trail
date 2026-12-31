@@ -57,10 +57,10 @@ export function makeTrail(scene, light) {
   for (let from = 0; from < N; from += 8) {
     const rims = [], faces = [];
     for (let i = from; i < Math.min(N, from + 8); i++) {
-      const t = TILES[i], s = SPOTS[i], r = stoneSize(i), big = r > 2;
+      const t = TILES[i], s = SPOTS[i], r = stoneSize(i);
       rims.push(slab(r, i * 1.7, light ? 26 : 56).translate(s.x, FLAT, s.z));
       const g = new THREE.CircleGeometry(r * 0.93, light ? 24 : 48).rotateZ(i * 2.1).rotateX(-Math.PI / 2).translate(s.x, FLAT + TOP + 0.004, s.z);
-      c.set(t.special === 'tiger' ? '#f08a2a' : big ? '#f3ead6' : COLOURS[t.colour].css);
+      c.set(t.colour < 0 ? '#f3ead6' : COLOURS[t.colour].css);
       g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => c.toArray()).flat(), 3));
       faces.push(g);
       if (t.special === 'tiger') prints.push(new THREE.PlaneGeometry(1.7, 1.7).rotateZ(s.dir - Math.PI / 2).rotateX(-Math.PI / 2).translate(s.x, FLAT + TOP + 0.012, s.z));

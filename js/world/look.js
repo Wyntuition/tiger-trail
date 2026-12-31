@@ -1,5 +1,5 @@
-// Looks that everything outdoors shares: the wind, haze, light through leaves, snow that lies on top, and a window through
-// the leaves between the camera and the hero. It knows nothing about a game.
+// Looks that everything outdoors shares: the wind, haze, light through leaves, snow that lies on top, and a free view of the
+// hero: grass lies down, and what is larger gets clear like glass. It knows nothing about a game.
 import { THREE } from '../platform/3d/view3d.js';
 
 export const NOISE = `float hs(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.y); }
@@ -22,6 +22,9 @@ export function haze(sun) {
 
 // time: seconds of wind. focus: where the hero is, seen from the camera (the world sets both in each frame)
 export const time = { value: 0 }, focus = { value: new THREE.Vector3(0, 0, -10) };
+export const water = { value: -100 }; // how high the water is
+const hero = { value: new THREE.Vector3() }; // the same place in the world
+export function lookAt(at, camera) { hero.value.copy(at); focus.value.copy(at).applyMatrix4(camera.matrixWorldInverse); }
 
 // How a plant, a trunk or a rock looks. For materials of an InstancedMesh.
 //   sway   how far the wind moves it, as GLSL (position and uv are there), such as '0.05 * uv.y'
@@ -29,26 +32,33 @@ export const time = { value: 0 }, focus = { value: new THREE.Vector3(0, 0, -10) 
 //   glow   how much light shines through a leaf
 //   box    the size of a picture that is laid on from three sides, so that no seam shows
 //   small  [from, to] m: a small plant that gets smaller until it is gone, far from the camera
-//   open   false: no window through it
-export function see(mat, { sway, snow = 0, cold = [56, 66], glow = 0, box = 0, small = null, open = true } = {}) {
+//   part   true: tall grass. It lies down around the hero, and between the hero and the camera
+//   glass  'depth' or 'colour': see glass()
+export function see(mat, { sway, snow = 0, cold = [56, 66], glow = 0, box = 0, small = null, part = false, glass: pass = '' } = {}) {
+  mat.userData.look = { sway, snow, cold, glow, box, small, part };
   const leaf = !!mat.alphaTest, f1 = (n) => n.toFixed(2);
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = time; sh.uniforms.uFocus = focus;
-    sh.vertexShader = `uniform float uTime; varying vec3 vWp; varying vec3 vOp; varying vec3 vOn;\n${sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.uniforms.uTime = time; sh.uniforms.uFocus = focus; sh.uniforms.uHero = hero; sh.uniforms.uWater = water;
+    sh.vertexShader = `uniform float uTime; uniform vec3 uHero; varying vec3 vWp; varying vec3 vOp; varying vec3 vOn;\n${sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vOp = position; vOn = normal;
       ${small ? `transformed *= 1.0 - smoothstep(${f1(small[0])}, ${f1(small[1])}, distance(cameraPosition.xz, instanceMatrix[3].xz));` : ''}
       ${sway ? `float ph = uTime * 1.3 + instanceMatrix[3].x * 0.3 + instanceMatrix[3].z * 0.24;
       float gust = 0.55 + 0.45 * sin(uTime * 0.31 + instanceMatrix[3].x * 0.05);
       float sw = (sin(ph + position.y * 0.3) + 0.4 * sin(ph * 2.3 + position.x * 2.0) + 0.25 * sin(uTime * 5.0 + position.z * 4.0 + position.x * 3.0)) * gust * (${sway});
       transformed.x += sw; transformed.z += sw * 0.5;` : ''}
+      ${part ? `vec2 foot = instanceMatrix[3].xz - cameraPosition.xz, way = uHero.xz - cameraPosition.xz;
+      float along = clamp(dot(foot, way) / max(dot(way, way), 0.01), 0.0, 1.0);
+      transformed.y *= mix(0.14, 1.0, smoothstep(mix(1.0, 0.5, along), mix(3.2, 2.1, along), distance(foot, way * along)));` : ''}
       vWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;`)}`;
     let f = sh.fragmentShader;
-    if (open) {
+    if (pass) {
       f = f.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        vec3 vp = -vViewPosition; float k = clamp(dot(vp, uFocus) / dot(uFocus, uFocus), 0.0, 1.0);
-        float gap = length(vp - uFocus * k) - mix(0.7, 1.5, k);
-        if (k < 0.93 && gap < fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) * 0.6) discard;
-        if (length(vp) < 2.0 + 1.6 * fract(sin(dot(floor(gl_FragCoord.xy), vec2(39.3468, 11.135))) * 24634.6345)) discard;`);
+        vec3 vp = -vViewPosition; float past = dot(vp, uFocus) / dot(uFocus, uFocus), k = clamp(past, 0.0, 1.0);
+        float gap = length(vp - uFocus * k) - mix(0.7, 1.4, k);
+        float solid = max(smoothstep(0.0, 0.9, gap), smoothstep(1.02, 1.12, past)) * smoothstep(1.4, 3.4, length(vp));
+        solid *= 1.0 - smoothstep(0.0, 0.7, uWater - vWp.y); // it is drawn over the water, so what stands in it fades with the depth
+        if (solid < 0.02) discard;`)
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = solid;');
     }
     if (leaf) { // light the leaves by the shape of the crown, not by each flat card, and keep them full when they are far away
       f = f.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);')
@@ -77,8 +87,20 @@ export function see(mat, { sway, snow = 0, cold = [56, 66], glow = 0, box = 0, s
           * pow(max(dot(normalize(-vViewPosition), directionalLights[0].direction) * 0.5 + 0.5, 0.0), 3.0);
         #endif`);
     }
-    sh.fragmentShader = `uniform vec3 uFocus; varying vec3 vWp, vOp, vOn;\n${NOISE}\n${f}`;
+    sh.fragmentShader = `uniform vec3 uFocus; uniform float uWater; varying vec3 vWp, vOp, vOn;\n${NOISE}\n${f}`;
   };
-  mat.customProgramCacheKey = () => JSON.stringify([sway, snow, cold, glow, box, small, open, leaf]);
+  mat.customProgramCacheKey = () => JSON.stringify([sway, snow, cold, glow, box, small, part, pass, leaf]);
   return mat;
 }
+
+// The same look for a thing that stands in the way: it gets clear, softly, near the camera and in front of the hero.
+// It is drawn twice, after everything solid: first only how far away it is, then the colours. So you see one layer of leaves
+// and not all of them on top of each other
+export function glass(mat) {
+  return ['depth', 'colour'].map((pass, i) => {
+    const m = see(mat.clone(), { ...mat.userData.look, glass: pass });
+    Object.assign(m, { transparent: true, alphaToCoverage: false, forceSinglePass: true, colorWrite: i > 0, depthWrite: i === 0 });
+    return m;
+  });
+}
+export const GLASS = 2; // renderOrder of the first of the two: after the water, before the rain
