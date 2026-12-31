@@ -5,8 +5,6 @@
 .sheet.card{--ink:#1f1a14;--muted:#6a5f50;--title:#1f1a14;--line:#ddd0b6;--soft:#e9dfca;--gold:#b87900;--good:#2d7a4c;--focus:#1f1a14;
  background:var(--paper);color:var(--ink);border:0}
 .sheet.card h2{font:700 25px/1.15 var(--serif)}
-.how{white-space:pre-line}
-.sheet p.how{max-width:none}
 
 /* home: the world is the picture, the words are at the lower left */
 body[data-screen=home] .screen{place-items:end start;text-align:left;-webkit-backdrop-filter:none;backdrop-filter:none;
@@ -116,6 +114,5 @@ body[data-screen=home] .screen{place-items:end start;text-align:left;-webkit-bac
  #hud .ask{padding:12px 18px}
  #page .reads .weather{display:none}
  .sheet.home h1{font-size:52px}
- .sheet.home .how{display:none}
 }
 @media (prefers-reduced-motion:reduce){#page .points.up b{animation:none}#page .hand,#page .play{transition:none}}
