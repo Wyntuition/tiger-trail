@@ -3,7 +3,7 @@ import * as THREE from './lib/three.module.js';
 import { calm } from '../fx.js';
 import { rng } from '../core.js';
 
-const MAX = 900, GONE = -9e4;
+const MAX = 400, GONE = -9e4;
 export class Sparks {
   constructor() {
     this.pos = new Float32Array(MAX * 3).fill(GONE);
@@ -20,10 +20,10 @@ export class Sparks {
     const r = x.createRadialGradient(16, 16, 0, 16, 16, 16);
     r.addColorStop(0, '#fff'); r.addColorStop(0.35, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)');
     x.fillStyle = r; x.fillRect(0, 0, 32, 32);
-    const mat = new THREE.PointsMaterial({ size: 0.9, map: new THREE.CanvasTexture(dot), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    const mat = new THREE.PointsMaterial({ size: 0.7, map: new THREE.CanvasTexture(dot), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
     // a spark that flies past the camera must not cover the screen
     mat.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace('#include <logdepthbuf_vertex>', 'gl_PointSize = min(gl_PointSize, scale * 0.045);\n#include <logdepthbuf_vertex>');
+      s.vertexShader = s.vertexShader.replace('#include <logdepthbuf_vertex>', 'gl_PointSize = min(gl_PointSize, scale * 0.03);\n#include <logdepthbuf_vertex>');
     };
     this.points = new THREE.Points(g, mat);
     this.points.frustumCulled = false;
@@ -42,7 +42,7 @@ export class Sparks {
         this.pos.set(b.at, k * 3);
         this.vel.set([Math.cos(a) * s * p + (b.drift ? b.drift[0] : 0), h * p + b.up * 14 + (b.drift ? b.drift[1] : 0), Math.sin(a) * s * p + (b.drift ? b.drift[2] : 0)], k * 3);
         this.base.set([c.r, c.g, c.b], k * 3);
-        this.life[k] = 0.5 + r() * 0.7;
+        this.life[k] = (0.4 + r() * 0.5) * (b.life || 1);
       }
     }
     let any = false;

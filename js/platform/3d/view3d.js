@@ -36,9 +36,11 @@ const worlds = new Map();
 // An upright phone is narrow: open the camera so that it still sees world.side degrees from left to right.
 const DEG = Math.PI / 180;
 function lens(world) {
-  const c = world.camera, aspect = core.VW / core.VH, v = c.view || { offsetX: world.shift[0], offsetY: world.shift[1] };
+  const c = world.camera, aspect = core.VW / core.VH, { classList, dataset } = document.body;
+  const title = aspect > 1.1 && dataset.screen === 'home' && classList.contains('poster') ? 0.21 : 0; // poster: the words are on the left side
+  const to = [world.shift[0] - title, world.shift[1]], v = c.view || { offsetX: to[0], offsetY: to[1] };
   const glide = (at, to) => (Math.abs(to - at) < 0.001 ? to : at + (to - at) * (1 - Math.exp(-3 * world.dt)));
-  const left = glide(v.offsetX, world.shift[0]), up = glide(v.offsetY, world.shift[1]);
+  const left = glide(v.offsetX, to[0]), up = glide(v.offsetY, to[1]);
   const fov = Math.min(world.most, Math.max(world.fov, 2 * Math.atan(Math.tan(world.side * DEG / 2) / aspect) / DEG));
   if (c.view && c.aspect === aspect && c.fov === fov && v.offsetX === left && v.offsetY === up) return;
   c.setViewOffset(1, 1, left, up, 1, 1); // it changes the aspect too
@@ -124,7 +126,7 @@ function worldOf(scene) {
   };
   const p = new THREE.Vector3();
   // a point behind the camera has no place on the screen
-  world.spot = (at) => { p.set(...at).project(world.camera); return p.z > 1 ? null : [(p.x + 1) / 2 * core.VW, (1 - p.y) / 2 * core.VH]; };
+  world.spot = (at) => { world.camera.updateMatrixWorld(); p.set(...at).project(world.camera); return p.z > 1 ? null : [(p.x + 1) / 2 * core.VW, (1 - p.y) / 2 * core.VH]; };
   // the other way: from a place on the picture (0..1) along the look of the camera, to where it meets the land
   world.place = (x, y) => {
     const { camera } = world, from = camera.position, way = p.set(x * 2 - 1, 1 - y * 2, 0.5).unproject(camera).sub(from).normalize();
@@ -186,6 +188,16 @@ function fit(style, most) {
   renderer.setSize(w, h, false);
   if (post) post.size(w, h);
 }
+// everything that a picture needs before it is drawn: the camera, the meshes, the sparks
+function aim(scene, world, dt) {
+  world.dt = dt;
+  lens(world);
+  world.sparks.move(take(), dt);
+  scene.pose(world, scene.state);
+  // a shake turns the camera a little: it looks the same near and far
+  const c = world.camera, [x, y] = jolt();
+  c.rotateX(y * 0.012); c.rotateY(x * 0.012); c.rotateZ(x * 0.008);
+}
 export const view3d = {
   name: '3d',
   enter(scene) { start(scene); if (renderer) worldOf(scene); },
@@ -195,17 +207,13 @@ export const view3d = {
     fit(style, world.pixels);
     renderer.info.reset();
     if (world.ready) {
-      world.dt = core.dt;
-      lens(world);
-      world.sparks.move(take(), world.dt);
-      scene.pose(world, scene.state);
-      // a shake turns the camera a little: it looks the same near and far
-      const [x, y] = jolt();
-      c.rotateX(y * 0.012); c.rotateY(x * 0.012); c.rotateZ(x * 0.008);
+      aim(scene, world, core.dt);
       if (post) post.render(world.scene, c, world.post); else { renderer.toneMappingExposure = world.light; renderer.render(world.scene, c); }
     }
     core.drawHud(style);
   },
+  // a picture that is not drawn, dt seconds after the last one. For tests that look at each moment of a run
+  glance(scene, dt) { if (renderer && worldOf(scene).ready) aim(scene, worldOf(scene), dt); },
   look() {
     // the picture must be read in the same task as the drawing, which look() in test.js makes sure of
     const c = core.mk(320, 320, (g) => g.drawImage(gl, 0, 0, 320, 320));

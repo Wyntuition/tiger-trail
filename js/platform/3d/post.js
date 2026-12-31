@@ -1,5 +1,6 @@
 // Final picture of a 3D scene: bloom, film curve, speed blur, dark corners. From Nightswell (post.js).
-// Effects, all 0..1: speed (blur to the edges), white (flash), hurt (colours fade and split), bloom (glow).
+// Effects, all 0..1: speed (blur at the edges, never in the middle where the player looks), white (flash), hurt (colours fade and
+// split), bloom (glow).
 import * as THREE from './lib/three.module.js';
 
 const VS = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -32,7 +33,7 @@ void main(){ vec3 c = vec3(0.0);
 vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 void main(){
  vec2 d = v - mid; float r = length(d);
- float k = speed * smoothstep(0.18, 0.85, r) * 0.075;
+ float k = speed * smoothstep(0.32, 0.85, r) * 0.075;
  vec3 c = texture2D(t, v).rgb;
  if (k > 0.001) { for (int i = 1; i < 6; i++) c += texture2D(t, v - d * k * float(i) * 0.5).rgb; c /= 6.0; }
  float ca = 0.0016 * (1.0 + speed * 1.5 + hurt * 7.0) * r;

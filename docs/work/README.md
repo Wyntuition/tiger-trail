@@ -53,3 +53,4 @@ What to do. A short list is fine.
 | [002](002-shorter-wait.md) | Wait less between two cards | doing | medium |
 | [003](003-all-nine-tigers.md) | All nine tigers | idea | low |
 | [004](004-real-phone.md) | Play it on a real phone | todo | high |
+| [005](005-how-to-play-first.md) | Say how to play before the game starts | done | high |

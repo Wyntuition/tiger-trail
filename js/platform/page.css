@@ -50,8 +50,14 @@ body:not([data-screen=""]) #bPause,body:not([data-screen=""]) .touch,body:not([d
 h1{margin:0;font-size:clamp(44px,11vw,88px);line-height:1;color:var(--title);text-shadow:0 4px 24px rgba(0,0,0,.45);overflow-wrap:anywhere}
 h2{margin:0;font-size:30px;line-height:1.1;color:var(--title)}
 .tagline{font-size:20px;text-shadow:0 1px 10px rgba(0,0,0,.6)}
-.how{color:var(--ink)}
-.sheet:not(.card) .how{text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.how{display:grid;justify-items:center;gap:14px;width:100%}
+.how .more{font-size:15px;color:var(--muted)}
+/* the controls: what the player does, and what that does */
+.keys{display:grid;gap:8px;margin:0;width:min(400px,100%);text-align:left}
+.keys:empty{display:none}
+.keys div{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:center;gap:14px}
+.keys dt{justify-self:end;padding:5px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font-weight:700;line-height:1.25;text-align:center}
+.keys dd{margin:0;line-height:1.25}
 .row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .row.small{font-size:15px;padding-top:14px;border-top:1px solid var(--line)}
 /* up to five games in a row (shell.js sets --cols), two on an upright phone. The last row is in the middle */
@@ -77,6 +83,8 @@ h2{margin:0;font-size:30px;line-height:1.1;color:var(--title)}
 .stars .got{fill:var(--gold)}
 .skills{display:flex;border-radius:14px;border:1px solid var(--line);background:var(--sheet);overflow:hidden}
 .skills button{border:0;border-radius:0;background:transparent;color:var(--muted);padding:0 20px}
+.option{display:grid;justify-items:center;gap:4px}
+.option small{color:var(--muted);font-size:14px}
 .skills button[aria-pressed=true]{background:var(--soft);color:var(--ink);box-shadow:inset 0 -3px 0 var(--btn)}
 /* "Best runs" (best.js) */
 h3{margin:0 0 4px;font-size:17px;color:var(--title)}
@@ -99,7 +107,34 @@ input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .prizes .got svg,#hud .badge svg{fill:var(--gold)}
 #hud .badge{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--gold);max-width:none}
 .quiet{background:transparent;border-color:transparent;color:var(--muted)}
-@media (max-height:480px){.sheet{gap:10px}.sheet.card{padding:14px 20px}h1{font-size:44px}h2{font-size:24px}.tagline{font-size:17px}button.main{min-height:48px}.games button{min-height:48px}.games .pic{min-height:96px}.sheet p{font-size:15px}.row.small{padding-top:10px}}
+@media (max-height:480px){.sheet{gap:10px}.sheet.card{padding:14px 20px}h1{font-size:44px}h2{font-size:24px}.tagline{font-size:17px}button.main{min-height:48px}.games button{min-height:48px}.games .pic{min-height:96px}.sheet p,.keys{font-size:15px}.how{gap:8px}.keys{gap:5px}.keys dt{padding:2px 10px}.row.small{padding-top:10px}}
+
+/* poster: true in js/game.js. The words of the first screen are over and under the picture, or beside it in a wide window
+   (3d/view3d.js moves the picture then), and nothing is blurred. The game explains itself while you play */
+body.poster[data-screen=home] .screen{-webkit-backdrop-filter:none;backdrop-filter:none;
+ background:linear-gradient(rgba(6,14,36,.84),rgba(6,14,36,.5) 16%,rgba(6,14,36,0) 25%,rgba(6,14,36,0) 52%,rgba(6,14,36,.86) 67%)}
+.poster .sheet.home{display:flex;flex-direction:column;align-items:center;align-self:stretch}
+.poster .sheet.home .levels:has(>:only-child){display:none}
+.poster .sheet.home button.main{margin-top:auto}
+@media (orientation:landscape){
+ body.poster[data-screen=home] .screen{place-items:center start;padding-left:max(5vw,env(safe-area-inset-left,0px));
+  background:linear-gradient(90deg,rgba(6,14,36,.88),rgba(6,14,36,.68) 36%,rgba(6,14,36,0) 60%)}
+ .poster .sheet.home{align-self:center;align-items:flex-start;text-align:left;width:min(560px,46vw)}
+ .poster .sheet.home h1{font-size:clamp(38px,7vw,92px)}
+ .poster .sheet.home button.main{margin-top:8px}
+ .poster .sheet.home :is(.row,.games){justify-content:flex-start}
+ .poster .sheet.home .option{justify-items:start}
+}
+@media (orientation:landscape) and (max-height:480px){
+ .poster .sheet.home{gap:8px;width:max(340px,46vw)}
+ .poster .sheet.home .row{flex-wrap:nowrap;gap:8px}
+ .poster .sheet.home .row>*{padding-inline:14px}
+ .poster .sheet.home .option small{display:none}
+ .poster .sheet.home .levels{grid-template-columns:repeat(auto-fit,minmax(80px,1fr))}
+ .poster .sheet.home h1{font-size:38px}
+ .poster .sheet.home button.main{margin-top:0}
+ .poster .sheet.home .levels button{min-height:64px;padding:4px 6px}
+}
 
 /* touch controls: a scene asks for them with touch: {pad: true, buttons: ['TA', 'TB']} */
 .touch{display:none;position:fixed;inset:auto 0 0 0;z-index:2;justify-content:space-between;align-items:flex-end;gap:16px;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;
@@ -117,6 +152,28 @@ body.t-pad .pad{visibility:visible;pointer-events:auto}
 /* the stick of touch: {stick: true}: it comes up where the thumb comes down (hand.js) */
 .stick{position:fixed;z-index:2;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(255,255,255,.1);pointer-events:none}
 .stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.55)}
+/* touch: {run: true} (slide.js): the left thumb, a sign that says "tap" until the player did it, and a ring where a tap came down.
+   They only show: hand.js reads the fingers */
+.runner,.tapper,.ripple{position:fixed;z-index:2;box-sizing:border-box;pointer-events:none}
+.runner{width:176px;height:60px;margin:-30px 0 0 -88px;border-radius:30px;display:flex;justify-content:space-between;overflow:hidden;
+ border:2px solid rgba(255,255,255,.62);background:rgba(14,18,54,.36);box-shadow:0 0 0 3px rgba(6,8,28,.28)}
+.runner[hidden],.tapper[hidden]{display:none}
+.runner i{width:88px;display:grid;place-items:center}
+.runner i.on{background:rgba(255,164,52,.85)}
+.runner i::before{content:"";width:15px;height:20px;margin-right:46px;background:#fff;clip-path:polygon(100% 0,0 50%,100% 100%)}
+.runner i:last-child::before{margin:0 0 0 46px;transform:scaleX(-1)}
+.tapper{width:112px;height:112px;margin:-56px 0 0 -56px}
+.tapper i{position:absolute;inset:0;border-radius:50%}
+.tapper i:first-child{border:4px solid #fff;box-shadow:0 0 0 2px rgba(6,8,28,.3);animation:rings 1.5s ease-out infinite}
+.tapper i:last-child{inset:30px;background:radial-gradient(circle at 50% 32%,#fff,rgba(214,226,255,.72));box-shadow:0 2px 10px rgba(0,0,0,.45);animation:taps 1.5s ease-in-out infinite}
+@keyframes taps{0%,30%,100%{transform:scale(1)}15%{transform:scale(.72)}}
+@keyframes rings{0%,12%{transform:scale(.4);opacity:0}16%{transform:scale(.45);opacity:.95}75%,100%{transform:scale(1);opacity:0}}
+.ripple{width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;border:4px solid #fff;opacity:0}
+.runner b{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;
+ background:radial-gradient(circle at 50% 32%,#fff,rgba(214,226,255,.72));box-shadow:0 2px 10px rgba(0,0,0,.45)}
+@keyframes try{0%,8%,100%{transform:translateX(0)}22%{transform:scale(.84)}46%,82%{transform:translateX(38px) scale(.84)}}
+.try b{animation:try 2.1s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.try b,.tapper i{animation:none}}
 @media (pointer:coarse){.touch{display:flex}}
 @media (pointer:coarse) and (orientation:portrait){.touch{padding-bottom:max(36px,env(safe-area-inset-bottom,0px))}}
 
@@ -139,7 +196,7 @@ body:is([data-screen=home],[data-screen=intro],[data-screen=best]):not([data-vie
 /* the words on the screen during a run (hud.js) */
 #hud{position:absolute;inset:0;z-index:2;pointer-events:none;color:#fff;font-weight:700;text-shadow:0 2px 8px rgba(4,8,30,.75),0 0 2px rgba(4,8,30,.6)}
 #hud button{pointer-events:auto}
-body:is([data-screen=home],[data-screen=intro],[data-screen=best]) #hud,body:not([data-screen=""]) #hud :is(.sheet,.banner,.gains,.say){display:none}
+body:is([data-screen=home],[data-screen=intro],[data-screen=best]) #hud,body:not([data-screen=""]) #hud :is(.sheet,.banner,.gains,.line,.say){display:none}
 #hud .top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;
  padding:max(12px,env(safe-area-inset-top,0px)) calc(max(16px,env(safe-area-inset-right,0px)) + 48px) 0 max(16px,env(safe-area-inset-left,0px))}
 #hud .top>*{flex:1}
@@ -155,12 +212,24 @@ body:is([data-screen=home],[data-screen=intro],[data-screen=best]) #hud,body:not
 #hud .gains{position:absolute;left:3%;right:3%;top:17%;display:grid;justify-items:center;gap:2px;text-align:center}
 #hud .gains div{font-size:20px;line-height:1.2;animation:rise 1.4s ease-out both}
 #hud .gains .big{font-size:27px;color:var(--gold)}
+#hud .gains .bad{font-size:27px;color:var(--life)}
 #hud .gains .at{position:fixed;translate:-50% -50%;white-space:nowrap}
 #hud .banner{position:absolute;left:0;right:0;top:30%;padding:0 14px;text-align:center;font-size:clamp(34px,9vmin,64px);line-height:1.05;opacity:0}
 #hud .banner small{display:block;margin-top:6px;font-size:20px;color:var(--muted)}
 #hud .banner.go{animation:show 1.9s ease-out both}
 #hud .say{position:absolute;left:0;right:0;bottom:max(13%,env(safe-area-inset-bottom,0px));padding:0 18px;text-align:center;font-size:23px;line-height:1.25}
 body.t-btns #hud .say{bottom:max(24%,env(safe-area-inset-bottom,0px))}
+/* Where things run: one line at a time, and one place to look. It is under the score, because the middle of the picture belongs to the
+   game, and the hand of the player covers the bottom. What to do now (.say) is there too, on a dark ground */
+#hud .line,#hud.runs .say{position:absolute;top:calc(max(12px,env(safe-area-inset-top,0px)) + 76px);left:0;right:0;bottom:auto;text-align:center;line-height:1.2}
+/* the dark edge: gold and white can be read on snow and on a yellow sky too */
+#hud .line div{--edge:rgba(6,16,40,.7);width:max-content;max-width:94%;margin:auto;font-size:19px;animation:line 1s ease-out both;
+ text-shadow:0 0 2px var(--edge),0 0 2px var(--edge),0 0 2px var(--edge),0 0 5px var(--edge),0 2px 9px var(--edge)}
+#hud .line .big{font-size:25px;color:var(--gold)}
+#hud .line .bad,#hud.runs .say{padding:5px 16px;border-radius:99px;font-size:21px}
+#hud .line .bad{background:rgba(196,20,52,.88)}
+#hud.runs .say{top:max(17%,calc(env(safe-area-inset-top,0px) + 60px));left:50%;right:auto;translate:-50%;width:max-content;max-width:94%;background:rgba(6,16,40,.55)}
+#hud.runs .say:empty{display:none}
 #hud .sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 28px));max-height:calc(100% - 20px);overflow:auto;pointer-events:auto;text-align:center;text-shadow:none;gap:10px}
 #hud .sheet .why{color:var(--ink);font-weight:500}
 #hud .points{font-size:46px;line-height:1.05;color:var(--gold);font-variant-numeric:tabular-nums}
@@ -189,14 +258,15 @@ body.t-btns #hud .say{bottom:max(24%,env(safe-area-inset-bottom,0px))}
 #hud .goals .got{color:#fff}
 #hud .goals .got svg{fill:var(--gold)}
 #hud .goals .new svg{animation:star .5s ease-out both}
-#hud.done .top,#hud.done .gains,#hud.done .banner{visibility:hidden}
+#hud.done :is(.top,.gains,.line,.banner){visibility:hidden}
 #flash{position:absolute;inset:0;z-index:1;opacity:0;pointer-events:none}
 body[data-view=page].has-hud .scene{padding-top:calc(76px + env(safe-area-inset-top,0px))}
 @keyframes rise{0%{opacity:0;transform:translateY(14px) scale(.85)}12%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
+@keyframes line{0%{opacity:0;transform:scale(.8)}10%{opacity:1;transform:scale(1.05)}18%{transform:none}80%{opacity:1}100%{opacity:0}}
 @keyframes show{0%{opacity:0;transform:scale(.8)}14%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
 @keyframes star{0%{transform:scale(0) rotate(-90deg)}70%{transform:scale(1.35)}100%{transform:none}}
-@media (max-height:480px){#hud .gains{top:12%}#hud .banner{top:22%}#hud .say{bottom:7%}#hud .points{font-size:34px}#hud .sheet{gap:6px}#hud .goals{margin:0;gap:2px}}
-@media (prefers-reduced-motion:reduce){#hud .gains div,#hud .banner.go{animation-timing-function:step-end}#hud .goals .new svg{animation:none}}
+@media (max-height:480px){#hud .gains{top:12%}#hud .banner{top:22%}#hud .say{bottom:7%}#hud .line{top:calc(max(12px,env(safe-area-inset-top,0px)) + 32px)}#hud .points{font-size:34px}#hud .sheet{gap:6px}#hud .goals{margin:0;gap:2px}}
+@media (prefers-reduced-motion:reduce){#hud .gains div,#hud .line div,#hud .banner.go{animation-timing-function:step-end}#hud .goals .new svg{animation:none}}
 
 /* feel sliders (?tune=1) */
 #tune{position:fixed;left:8px;top:8px;z-index:4;display:grid;gap:4px;max-width:min(300px,60vw);padding:10px;border-radius:12px;background:rgba(6,12,30,.8);color:#fff;font-size:13px}

@@ -14,6 +14,8 @@
 //   game.level, game.levels, game.setLevel(n)      the level of the scene, how many it has
 //   game.setSkill(0)            0 easy, 1 normal, 2 hard, for a scene with skills: true. It works from the next reset()
 //   game.render()               draw one frame now (for screenshots)
+//   game.glance(n)              the picture of this moment, n steps after the last one. A 3D view moves its camera and its meshes but
+//                               draws nothing, so a test can look at a whole run. It gives the place of the hero (hand.hero)
 //   game.time                   seconds stepped since the last setScene
 //   game.screen                 the open screen ('home', 'intro', 'pause') or ''
 //   game.errors                 errors thrown by the page
@@ -85,6 +87,11 @@ export function install(game) {
     pointer(x, y) { const s = core.current(); if (s.pointerDown) s.pointerDown(x, y, {}); },
     ui(id) { core.pressUi(id); },
     render() { core.render(); },
+    glance(n = 1) {
+      const s = core.current(), v = core.viewOf(s);
+      if (v.glance) v.glance(s, n / core.FPS); else core.render(n / core.FPS);
+      return hand.hand.hero;
+    },
     look() { core.render(); return core.viewOf(core.current()).look(); },
     cost() { core.render(); const v = core.viewOf(core.current()); return v.cost ? v.cost() : null; },
     playtest(act, opt) { return playtest(window.game, act, opt); },
