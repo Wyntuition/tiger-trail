@@ -38,6 +38,7 @@ each climate decides what is better today: to walk, or to look for a sign of tig
 
 `node qa/balance.mjs` plays 20,000 games: to read the weather must be the best plan, and no plan may be hopeless.
 `node qa/waits.mjs` measures the time between two things to press: 8 seconds or less in the middle of all waits.
+`node qa/settle.mjs` checks that each sign and each question of a rival that is still on its way counts exactly once.
 `node qa/feet.mjs` measures a tiger that walks, trots and runs: a foot on the ground must not slide.
 
 ## Screen
