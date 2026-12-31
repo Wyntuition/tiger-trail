@@ -19,7 +19,7 @@ const inWords = ({ g }) => {
   }).join('. ');
   return `The trail, ${R.N} spaces. ${at}. ${cards}.`;
 };
-const EDGE = 4, TALL = 36; // px: free space beside a word, and the height of a word with some space
+const EDGE = 4; // px: free space round a word
 const n = {};
 let drawn = {};
 
@@ -61,12 +61,16 @@ function pin(scene, node, at, clear = null) {
   if (!seen) return;
   if (!clear) { node.style.left = `${x * 100}%`; node.style.top = `${y * 100}%`; return; }
   // never cut off at the side, never over the board or over that box: beside it, or below it when there is no room
-  node.half ||= node.offsetWidth / 2 + EDGE;
-  const f = n.root.getBoundingClientRect(), b = clear.getBoundingClientRect(), { half } = node;
-  const side = b.right - f.left + half, under = b.bottom - f.top + TALL, room = side <= f.width - half;
+  const f = n.root.getBoundingClientRect(), b = clear.getBoundingClientRect();
+  if (node.fits !== f.width) { // its size as you see it, with the zoom of the page
+    const r = node.getBoundingClientRect();
+    Object.assign(node, { fits: f.width, half: r.width / 2 + EDGE, tall: r.height + 2 * EDGE });
+  }
+  const { half, tall } = node;
+  const side = b.right - f.left + half, under = b.bottom - f.top + tall, room = side <= f.width - half;
   let left = Math.max(half, Math.min(f.width - half, x * f.width)), top = y * f.height;
   if (left < side && top < under) { if (room) left = side; else top = under; }
-  node.roof = left < side ? under : n.board.getBoundingClientRect().bottom - f.top + TALL;
+  node.roof = left < side ? under : n.board.getBoundingClientRect().bottom - f.top + tall;
   node.style.left = `${(left / f.width) * 100}%`; node.style.top = `${(Math.max(node.roof, top) / f.height) * 100}%`;
 }
 
@@ -74,7 +78,7 @@ function pin(scene, node, at, clear = null) {
 function apart([a, b]) {
   if (a.hidden || b.hidden) return;
   const { width, height } = n.root.getBoundingClientRect(), left = (m) => parseFloat(m.style.left) / 100 * width, top = (m) => parseFloat(m.style.top) / 100 * height;
-  const [low, high] = top(a) > top(b) ? [a, b] : [b, a], space = low.offsetHeight + 7;
+  const [low, high] = top(a) > top(b) ? [a, b] : [b, a], space = low.tall;
   if (Math.abs(left(a) - left(b)) > a.half + b.half || top(low) - top(high) > space) return;
   const up = Math.max(high.roof, top(low) - space);
   high.style.top = `${(up / height) * 100}%`;
@@ -98,7 +102,7 @@ function deal(st, turn) {
     card.replaceChildren(el('span', { class: c.dbl ? 'sw two' : 'sw' }, isNew ? el('em', {}, 'New') : ''), el('strong', {}, c.dbl ? `Second ${name.toLowerCase()}` : name), el('small', {}, far));
     card.classList.toggle('good', kind === 'travel');
     n.marks[i].textContent = special === 'end' ? 'Home' : `${name} card${special === 'tiger' ? ': question' : ''}`;
-    n.marks[i].style.setProperty('--c', css); n.marks[i].half = 0;
+    n.marks[i].style.setProperty('--c', css); n.marks[i].fits = 0;
   });
   const left = R.signsLeft(p), can = R.canTrack(st.g, p), track = n.cards[2], two = kind === 'track';
   track.replaceChildren(
