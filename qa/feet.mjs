@@ -11,7 +11,7 @@ const rows = await page.evaluate(async () => {
   const { makeTiger } = await import('./js/trail/tiger.js');
   const { newWalker, walk } = await import('./js/platform/3d/walker.js');
   const flat = { height: () => 0 }, FPS = 60, out = [];
-  for (const want of [0.8, 1.3, 2.3, 3.5]) {
+  for (const want of [0.8, 1.3, 2.3, 3.5, 4.8]) {
     const tiger = makeTiger('bengal', 3, 4), b = newWalker(0, 0, 0, flat), last = new Map(), slides = [], high = [], v = tiger.position.clone();
     for (let i = 0; i < FPS * 7; i++) {
       walk(b, flat, 0, want);
