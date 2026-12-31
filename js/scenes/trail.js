@@ -45,6 +45,7 @@ function settle(st, run, i) {
   const sign = job.kind === 'sign' ? job : job.then;
   if (sign && !(sign.wait > 0)) gain(st, run, i, sign.points);
   job.then = null;
+  b.sniff = false;
 }
 // all tigers act at the same time
 function rivals(st, run) {
