@@ -3,6 +3,7 @@
 - **Status:** doing
 - **Priority:** high
 - **Spec:** docs/specs/trail.md
+- **PR:** https://github.com/Wyntuition/tiger-trail/pull/4
 
 ## Why
 
