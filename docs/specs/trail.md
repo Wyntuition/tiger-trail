@@ -56,6 +56,7 @@ What is far away has simpler shapes. A phone draws 400,000 triangles or fewer, a
 
 ## Changes
 
+- The card "How to play" starts with how you win, and says what gives points.
 - Ticket 002: a shorter wait between two cards. Before, each round waited until all three tigers stood still.
 - The first version on the platform. The rules, the facts and the look are the same as before. New: stars, badges, best runs,
   a pause screen, a game that stays when you close the page, and lighter shapes for what is far away. The best score of the
