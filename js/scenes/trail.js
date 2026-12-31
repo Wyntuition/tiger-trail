@@ -83,7 +83,7 @@ function choose(st, hand, run) {
     run.play('card');
     if (st.tip && st.tip !== 'sniff') run.did(st.tip);
     const way = R.play(g, p, i, run.r), n = way.to - way.from;
-    Object.assign(st, { phase: 'resolve', goal: null, news: `You walk ${n} space${n > 1 ? 's' : ''}.` });
+    Object.assign(st, { phase: 'resolve', goal: null, fresh: [i === 0, i === 1], news: `You walk ${n} space${n > 1 ? 's' : ''}.` });
     W.walkJob(me, 0, way);
     rivals(st, run);
     return;
@@ -118,7 +118,7 @@ function track(st, hand, run) {
 }
 function find(st, run) {
   const { g, goal: { zone, sign }, tigers: [me] } = st, { points } = R.track(g, g.players[0], run.r);
-  Object.assign(st, { phase: 'resolve', goal: null, auto: false, to: null, steer: false, news: 'You found a sign.', fact: { zone, sign, points, at: st.t + 1.1 * SEC } });
+  Object.assign(st, { phase: 'resolve', goal: null, auto: false, to: null, steer: false, fresh: [true, true], news: 'You found a sign.', fact: { zone, sign, points, at: st.t + 1.1 * SEC } });
   Object.assign(me, { sniff: true, job: { kind: 'read', t: 0 } });
   run.did('scent'); run.play('found');
   gain(st, run, 0, points);
@@ -225,7 +225,7 @@ export function makeScene() {
       const g = R.newGame(W.CAST.map((c) => c.name), r), tigers = W.CAST.map((_, i) => W.newTiger(i)), [me] = tigers, { dir } = SPOTS[0];
       const st = {
         g, tigers, wild: W.newWild(), cam: newCamera([me.x + Math.cos(dir) * 4.5, me.y + 0.9, me.z - Math.sin(dir) * 4.5], dir, { high: 0.24, far: 11.5 }),
-        goal: null, steer: false, news: '', tip: '', asked: [], quiz: null, fact: null, seen: -1, water: 0,
+        goal: null, steer: false, news: '', tip: '', fresh: [false, false], asked: [], quiz: null, fact: null, seen: -1, water: 0,
       };
       newRound(st);
       st.water = WATER[st.sky.zone][st.sky.kind];

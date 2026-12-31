@@ -78,7 +78,10 @@ function deal(st) {
     const far = special === 'end' ? 'Home!' : `${count}${special === 'tiger' ? ', a question' : ''}`;
     n.cells[to].classList.add('to');
     card.style.setProperty('--c', css);
-    card.replaceChildren(el('span', { class: c.dbl ? 'sw two' : 'sw' }), el('strong', {}, c.dbl ? `Second ${name.toLowerCase()}` : name), el('small', {}, far));
+    // the card that you did not play stays where it is. st.fresh says which ones are new
+    const isNew = st.fresh[i];
+    card.classList.remove('gone', 'new'); if (isNew) { void card.offsetWidth; card.classList.add('new'); }
+    card.replaceChildren(el('span', { class: c.dbl ? 'sw two' : 'sw' }, isNew ? el('em', {}, 'New') : ''), el('strong', {}, c.dbl ? `Second ${name.toLowerCase()}` : name), el('small', {}, far));
     card.classList.toggle('good', kind === 'travel');
     n.marks[i].textContent = special === 'end' ? 'Home' : `${name} card${special === 'tiger' ? ': question' : ''}`;
     n.marks[i].style.setProperty('--c', css);
@@ -106,7 +109,7 @@ export function show(scene, hidden) {
   if (drawn.round !== now.round) weather(st);
   if (choose && (!drawn.choose || drawn.round !== now.round)) deal(st);
   Object.assign(drawn, now);
-  if (n.root.dataset.phase !== phase) { n.root.dataset.phase = phase; n.hand.inert = !choose; n.bar.inert = phase !== 'track'; }
+  if (n.root.dataset.phase !== phase) { n.root.dataset.phase = phase; n.hand.inert = !choose; n.bar.inert = phase !== 'track'; if (phase === 'resolve') st.fresh.forEach((gone, i) => n.cards[i].classList.toggle('gone', gone)); }
   n.root.classList.toggle('reads', !!st.card);
   st.tigers.forEach((t, i) => {
     const { b: node, d } = n.points[i], more = t.points > drawn.points[i];

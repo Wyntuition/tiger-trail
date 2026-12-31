@@ -51,7 +51,15 @@ body[data-screen=home] .screen{place-items:end start;text-align:left;-webkit-bac
 #page .sw.two{background:linear-gradient(90deg,var(--c) 47%,var(--paper) 47% 53%,var(--c) 53%)}
 #page .track .sw{background:#26352c}
 #page .play.good:before{content:"Good now";position:absolute;left:50%;top:-11px;translate:-50%;padding:2px 9px;border-radius:9px;background:var(--gold);font-size:12px;font-weight:700;white-space:nowrap}
-#page .scene:not([data-phase=choose]) .hand{transform:translateY(170px);opacity:0;visibility:hidden}
+/* you play a card: it goes, and the others wait for the next turn. While you track or read, the hand is away */
+#page :is(.scene:not([data-phase=choose],[data-phase=resolve]),.reads) .hand{transform:translateY(170px);opacity:0;visibility:hidden}
+#page [data-phase=resolve] .play{opacity:.5;transition:transform .35s,opacity .35s}
+#page [data-phase=resolve] .play.good{box-shadow:0 5px 18px rgba(0,0,0,.35)}
+#page [data-phase=resolve] .play.good:before{display:none}
+#page [data-phase=resolve] .play.gone{transform:translateY(-70px);opacity:0}
+#page .play.new{animation:deal .45s ease-out}
+@keyframes deal{from{transform:translateY(170px)}}
+#page .sw em{padding:1px 9px;border-radius:9px;background:var(--dark);font-style:normal}
 #page .walkbar{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom,0px));display:none;justify-content:center;gap:8px;pointer-events:none}
 #page .scene[data-phase=track] .walkbar{display:flex}
 #page .walkbar button{border:0;background:var(--gold);color:var(--dark)}
@@ -125,4 +133,4 @@ body[data-screen=home] .screen{place-items:end start;text-align:left;-webkit-bac
  #page .reads .weather{display:none}
  .sheet.home h1{font-size:52px}
 }
-@media (prefers-reduced-motion:reduce){#page .points.up b{animation:none}#page .hand,#page .play{transition:none}}
+@media (prefers-reduced-motion:reduce){#page .points.up b{animation:none}#page .hand,#page .play{transition:none}#page .play.new{animation:none}}
