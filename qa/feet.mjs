@@ -1,4 +1,5 @@
-// Measures how far a foot slides while it stands on the ground: a tiger walks, trots and runs. Run: node qa/feet.mjs
+// Measures how far a foot slides while it stands on the ground: a tiger walks, trots and runs.
+// The tigers in the game are smaller than this one (0.82), so 7.3 m a second here is 6 there. Run: node qa/feet.mjs
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch } from '../scripts/qa/lib/browser.mjs';
@@ -11,7 +12,7 @@ const rows = await page.evaluate(async () => {
   const { makeTiger } = await import('./js/trail/tiger.js');
   const { newWalker, walk } = await import('./js/platform/3d/walker.js');
   const flat = { height: () => 0 }, FPS = 60, out = [];
-  for (const want of [0.8, 1.3, 2.3, 3.5, 4.8]) {
+  for (const want of [1, 1.95, 3.7, 5.5, 7.3]) {
     const tiger = makeTiger('bengal', 3, 4), b = newWalker(0, 0, 0, flat), last = new Map(), slides = [], high = [], v = tiger.position.clone();
     for (let i = 0; i < FPS * 7; i++) {
       walk(b, flat, 0, want);
