@@ -3,7 +3,7 @@
 import { THREE } from '../platform/3d/view3d.js';
 import { TREES } from '../assets/trees.js';
 import * as L from './land.js';
-import { haze, see, time, focus } from '../world/look.js';
+import { haze, lookAt, see, time } from '../world/look.js';
 import { makeSky } from '../world/sky.js';
 import { makeGround } from '../world/ground.js';
 import { makeWater } from '../world/water.js';
@@ -78,7 +78,7 @@ function plant(world, light) {
   const small = light ? [30, 44] : [55, 75], most = small[1] + 1; // m: a small plant gets smaller, and then it is gone
   const fern = leaves('fern', { sway: '0.05 * uv.y' }), palm = leaves('palm', { sway: '0.08 * uv.y' });
   const green = leaves('grass', { sway: '0.09 * uv.y * uv.y', glow: 0.35, small }), dry = leaves('dry', { sway: '0.2 * uv.y * uv.y', glow: 0.45, small });
-  const tall = leaves('dry', { sway: '0.2 * uv.y * uv.y', glow: 0.45 }), flower = leaves('flower', { sway: '0.05 * uv.y', glow: 0.1, small });
+  const tall = leaves('dry', { sway: '0.2 * uv.y * uv.y', glow: 0.45, part: true }), flower = leaves('flower', { sway: '0.05 * uv.y', glow: 0.1, small });
   const thin = light ? (list) => list.filter((_, i) => i % 5 < 3) : (list) => list; // a phone draws 3 of 5 small plants
   const put = (geo, mat, list, place, tints, opt) => copies(scene, geo, mat, list, place, tints, { wide: light ? 20 : 15, shadow: false, ...opt });
   // things with one material: the shape up to 14 m on a phone, or 18 m, and one for further away, which also throws the shadow.
@@ -199,7 +199,7 @@ export async function makeWorld(world, light, rest) {
       sky(camera, now.fog, now.cloud);
       rain(camera, now.rain); snow(camera, now.snow); dust(camera, (1 - now.cloud) * (1 - Math.min(1, now.snow * 8)));
       world.shadeAt(...at);
-      focus.value.copy(hero).applyMatrix4(camera.matrixWorldInverse);
+      lookAt(hero, camera);
     },
   };
 }

@@ -27,7 +27,7 @@ export function makeFall(scene, n, kind) {
     fragmentShader: `uniform float k; varying float fade; void main(){ ${paint} }`,
   });
   const o = line ? new THREE.LineSegments(g, m) : new THREE.Points(g, m);
-  o.frustumCulled = false; o.renderOrder = 3;
+  o.frustumCulled = false; o.renderOrder = 4;
   scene.add(o);
   return (camera, strong) => { o.visible = strong > 0.02; u.k.value = strong; u.cam.value.copy(camera.position); };
 }
