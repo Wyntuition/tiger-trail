@@ -5,6 +5,9 @@ the same wish must not have to be said twice. When a line is true for every game
 
 | Date | Scene | The owner said | What changed |
 |---|---|---|---|
+| 2026-12-31 | trail | "Make the tiger move a bit faster too" | About 25% faster, and they start and turn sooner. The feet still do not slide |
+| 2026-12-31 | trail | "Say how to win the game in how to play" | The card starts with how you win, and each line that gives points says how many |
+| 2026-12-31 | trail | "Go", to a shorter wait between two cards | The cards come back when the player's own tiger is there. Tigers run when the way is long |
 | 2026-12-29 | trail | "Make the graphics more realistic not so blocky, like using blender" | The tigers are sculpted, painted and moved with bones from Blender. Ground, bark and leaves are photos |
 | 2026-12-26 | trail | The tigers must move smoothly and slowly, and their legs must match the movement of the body | Each foot stands still on the ground while the body goes over it. `qa/feet.mjs` measures it |
 | 2026-12-26 | trail | Look at it as a very critical player, and make it better | Cards and weather, signs to find, questions, the journal |

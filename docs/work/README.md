@@ -50,7 +50,7 @@ What to do. A short list is fine.
 | # | Title | Status | Priority |
 |---|---|---|---|
 | [001](001-on-the-platform.md) | Put the game on the platform | done | high |
-| [002](002-shorter-wait.md) | Wait less between two cards | needs justification | medium |
+| [002](002-shorter-wait.md) | Wait less between two cards | done | medium |
 | [003](003-all-nine-tigers.md) | All nine tigers | idea | low |
 | [004](004-real-phone.md) | Play it on a real phone | todo | high |
 | [005](005-how-to-play-first.md) | Say how to play before the game starts | done | high |

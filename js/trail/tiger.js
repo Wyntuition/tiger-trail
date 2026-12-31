@@ -172,9 +172,9 @@ ${sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n$
   tiger.userData.update = (dt, speed = 0, turn = 0, swim = false, pitch = 0, opts = {}) => {
     st.t += dt;
     const E = (rate) => 1 - Math.exp(-rate * dt), v = speed / tiger.scale.x;
-    st.trot += (smooth((v - 1.8) / 0.8) - st.trot) * E(3); st.run += (smooth((v - 3.1) / 0.8) - st.run) * E(3); st.swim += ((swim ? 1 : 0) - st.swim) * E(4);
+    st.trot += (smooth((v - 2.1) / 0.8) - st.trot) * E(3); st.run += (smooth((v - 4) / 0.8) - st.run) * E(3); st.swim += ((swim ? 1 : 0) - st.swim) * E(4);
     const T = st.trot * (1 - st.run), Rn = st.run, Wk = 1 - T - Rn;
-    const cycle = Wk * Math.min(1.3, 0.95 + 0.12 * v) + T * Math.min(1.5, 1.2 + 0.08 * v) + Rn * Math.min(2.4, 1.6 + 0.16 * v);
+    const cycle = Wk * Math.min(1.3, 0.95 + 0.12 * v) + T * Math.min(1.9, 1 + 0.2 * v) + Rn * Math.min(3, 1.6 + 0.16 * v);
     st.phase = (st.phase + (v * dt) / cycle) % 1; st.amp += (Math.min(1, v / 0.5) - st.amp) * E(6);
     const P2 = Math.PI * 2, ph = st.phase, A = st.amp, duty = Wk * 0.62 + T * 0.45 + Rn * 0.3 - 0.1 * st.swim * Wk, stride = duty * cycle * A, lift = (0.12 + 0.05 * T + 0.1 * Rn) * A;
 

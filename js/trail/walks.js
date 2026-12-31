@@ -4,8 +4,8 @@ import { FPS } from '../platform/core.js';
 import { newWalker, seek, turnTo, walk } from '../platform/3d/walker.js';
 import { N, SPOTS, groundAt, height, pathZ, pushOut } from './land.js';
 
-const DT = 1 / FPS;
-export const WALK = 1.3, TROT = 2.3, RUN = 3.5; // m a second
+const DT = 1 / FPS, QUICK = { start: 2.4, turn: 2.4 }; // how soon a tiger gets to its speed, and how fast it turns
+export const WALK = 1.6, TROT = 3, RUN = 4.5, FAST = 6; // m a second
 export const CAST = [
   { name: 'You', kind: 'bengal', css: '#ffc94a', lane: 0, seed: 11 },
   { name: 'Asha', kind: 'sumatran', css: '#ff7d6b', lane: 1.25, seed: 5, style: 0.75 },
@@ -29,15 +29,21 @@ export const newTiger = (i) => ({ ...newWalker(...spotOf(i, 0), SPOTS[0].dir, la
 export const newWild = () => WILD.map((w, i) => ({ ...newWalker(w.x + 5, pathZ(w.x) + w.side * 10, i, land), a: 0, pause: 6 + i * 3, rest: 0, met: false, look: null }));
 
 export const stand = (b) => walk(b, land, b.heading, 0);
-export const go = (b, heading, speed) => walk(b, land, heading, speed);
-export const run = (b, x, z, speed = TROT) => seek(b, land, x, z, speed, { stop: true });
+export const go = (b, heading, speed) => walk(b, land, heading, speed, QUICK);
+export const run = (b, x, z, speed = TROT) => seek(b, land, x, z, speed, { stop: true, ...QUICK });
 export const farFrom = (b, x, z) => Math.hypot(x - b.x, z - b.z);
 
 export function walkJob(b, i, { from, to, special }) {
-  const off = farFrom(b, ...spotOf(i, from)) > 2.2; // it was away from the trail: first back to its space
-  b.job = { kind: 'walk', k: off ? from : Math.min(from + 1, to), to, special, wait: i * 0.35, t: 0 };
+  const onWay = b.job && b.job.kind === 'walk'; // still on its way from the last card: it just goes further
+  b.job = { kind: 'walk', k: onWay ? b.job.k : Math.min(from + 1, to), to, special, wait: onWay ? 0 : i * 0.35, t: 0 };
 }
-export function signJob(b, at, points) { b.job = { kind: 'sign', x: at.x, z: at.z, points, wait: 0, t: 0 }; }
+// A tiger that is still on its way along the trail looks for the sign after that
+export function signJob(b, at, points) {
+  const job = { kind: 'sign', x: at.x, z: at.z, points, wait: 0, t: 0 };
+  if (b.job && b.job.kind === 'walk') b.job.then = job; else b.job = job;
+}
+// so near the end of its card that you can already choose
+export const nearEnd = (b, i) => b.job.k >= b.job.to && farFrom(b, ...spotOf(i, b.job.to)) < 2;
 export function homeJob(b) { b.job = { kind: 'home', t: 0 }; }
 
 // One step of a tiger's job. tile: its space now. It says 'there' when it comes to the end of a card, 'sign' when it finds one
@@ -47,7 +53,7 @@ export function work(b, i, tile) {
   if (j.kind === 'walk') {
     if (j.t < j.wait) { stand(b); return ''; }
     const last = j.k >= j.to, [x, z] = spotOf(i, j.k), d = farFrom(b, x, z), left = (j.to - j.k) * 3.9 + d;
-    const there = seek(b, land, x, z, left > 9 ? RUN : TROT, { stop: last });
+    const there = seek(b, land, x, z, left > 12 ? FAST : left > 5 ? RUN : TROT, { stop: last, ...QUICK });
     if (last && (there || j.t > 40)) return 'there';
     if (!last && d < 1.5) j.k++;
   } else if (j.kind === 'sign') {
