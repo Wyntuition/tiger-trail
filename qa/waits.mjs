@@ -36,6 +36,6 @@ for (const [name, s] of list) { by.all.push(s); (by[name] ||= []).push(s); }
 const middle = (v) => v[Math.floor(v.length / 2)], rows = {};
 for (const [name, v] of Object.entries(by)) { v.sort((a, b) => a - b); rows[name] = { times: v.length, middle: +middle(v).toFixed(1), longest: +v.at(-1).toFixed(1) }; }
 console.table(rows);
-const ok = rows.all.middle <= MIDDLE;
-console.log(ok ? `PASS: the middle of the waits is ${MIDDLE} seconds or less` : `FAIL: the middle of the waits is more than ${MIDDLE} seconds`);
+const stuck = list.some(([name]) => name.startsWith('a game')), ok = !stuck && rows.all.middle <= MIDDLE;
+console.log(stuck ? 'FAIL: a game does not end' : ok ? `PASS: the middle of the waits is ${MIDDLE} seconds or less` : `FAIL: the middle of the waits is more than ${MIDDLE} seconds`);
 process.exit(ok ? 0 : 1);
