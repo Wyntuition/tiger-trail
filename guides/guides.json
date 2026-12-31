@@ -88,11 +88,11 @@
      "items": [
       {
        "name": "Play a card",
-       "text": "You walk to the next space of that colour. A card with two fields goes to the second one. You get a new card. The board at the top shows where each card brings you."
+       "text": "You walk to the next space of that colour. A card with two fields goes to the second one. Then you get a new card in its place, marked New. Your other card stays. The board at the top shows where each card brings you."
       },
       {
        "name": "Find a sign",
-       "text": "You leave the trail and find the next sign of this climate. You get points and 2 new cards. Each climate has 3 signs."
+       "text": "You leave the trail and find the next sign of this climate. You get points, and both your colour cards are new. Each climate has 3 signs."
       },
       {
        "name": "Follow the scent for me",
