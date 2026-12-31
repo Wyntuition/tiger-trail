@@ -18,9 +18,19 @@ body[data-screen=home] .screen{place-items:end start;text-align:left;-webkit-bac
 #page .scene[data-phase=over]>*{display:none}
 #page .scores{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));display:flex;gap:6px}
 #page .points{min-width:76px;padding:5px 12px 6px;border-radius:12px;border-bottom:4px solid var(--c);background:var(--glass);font-size:13px;line-height:1.15}
-#page .points b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+#page .points span{display:block;font-size:11px}#page .points b{display:inline-block;font-size:22px;font-variant-numeric:tabular-nums}
 #page .points.up b{animation:up .7s}
 @keyframes up{30%{transform:scale(1.5);color:var(--gold)}}
+/* the board as a strip */
+#page .board{position:absolute;left:0;right:0;top:calc(12px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:8px;width:min(620px,calc(100vw - 500px));margin:auto;
+ padding:8px 10px 8px 12px;border-radius:12px;background:var(--glass);font-size:12px;pointer-events:none}
+#page .board div{position:relative;flex:1;display:flex;height:14px}
+#page .board i{position:relative;flex:1;background:var(--c,#f3ead6);box-shadow:inset 1px 0 rgba(16,24,20,.55)}
+#page .board .tiger:after{content:"";position:absolute;left:50%;top:50%;translate:-50% -50%;width:4px;height:4px;border-radius:50%;background:#2a1608}
+#page .board b{position:absolute;top:50%;width:14px;height:14px;translate:-50% -50%;border:2px solid #fff;border-radius:50%;background:var(--c);box-shadow:0 1px 4px rgba(0,0,0,.6)}
+#page .board b:nth-of-type(1){z-index:3;width:18px;height:18px}
+#page .board b:nth-of-type(2){top:0}#page .board b:nth-of-type(3){top:100%}
+#page .scene[data-phase=choose] .board .to{z-index:2;outline:2px solid #fff;scale:1 1.45}
 #page .weather{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:calc(78px + env(safe-area-inset-top,0px));display:grid;max-width:360px;padding:8px 14px;
  border:0;border-left:8px solid #3f9a62;border-radius:12px;background:var(--paper);color:var(--dark);text-align:left;line-height:1.25}
 #page .weather[data-kind=track]{border-left-color:#3c7fc4}
@@ -37,11 +47,10 @@ body[data-screen=home] .screen{place-items:end start;text-align:left;-webkit-bac
 #page .play:disabled{opacity:.5;cursor:default}
 #page .play strong{font-size:16px}#page .play small{font-size:12px;color:var(--dim)}
 #page .play.good{box-shadow:0 0 0 4px var(--gold),0 5px 18px rgba(0,0,0,.35)}
-#page .sw{display:flex;align-items:center;justify-content:center;gap:4px;height:46px;border-radius:9px;background:var(--c)}
+#page .sw{color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:4px;height:46px;border-radius:9px;background:var(--c)}
 #page .sw.two{background:linear-gradient(90deg,var(--c) 47%,var(--paper) 47% 53%,var(--c) 53%)}
 #page .track .sw{background:#26352c}
-#page .track i{width:9px;height:9px;border-radius:50%;background:var(--gold)}
-#page .track i.no{background:#5a6a60}
+#page .play.good:before{content:"Good now";position:absolute;left:50%;top:-11px;translate:-50%;padding:2px 9px;border-radius:9px;background:var(--gold);font-size:12px;font-weight:700;white-space:nowrap}
 #page .scene:not([data-phase=choose]) .hand{transform:translateY(170px);opacity:0;visibility:hidden}
 #page .walkbar{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom,0px));display:none;justify-content:center;gap:8px;pointer-events:none}
 #page .scene[data-phase=track] .walkbar{display:flex}
@@ -49,7 +58,8 @@ body[data-screen=home] .screen{place-items:end start;text-align:left;-webkit-bac
 #page .walkbar button+button{background:var(--paper)}
 #page .words{position:absolute;inset:0;overflow:hidden}
 #page .word{position:absolute;translate:-50% -100%;padding:2px 9px;border-radius:9px;background:var(--glass);font-size:13px;font-weight:700;white-space:nowrap}
-#page .word.go{padding:3px 11px;background:var(--c);font-size:16px;box-shadow:0 0 0 2px #fff}
+#page .word.go{padding:3px 11px;background:var(--c);font-size:15px;box-shadow:0 0 0 2px #fff;transition:scale .15s}
+#page .word.look{z-index:1;scale:1.3}
 /* the keys 1, 2 and 3, for a player who has a keyboard */
 @media (hover:hover) and (pointer:fine){
  #page [data-key]:after{content:attr(data-key);flex:none;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:rgba(31,26,20,.14);font-size:12px;font-weight:700}
@@ -60,10 +70,10 @@ body[data-screen=home] .screen{place-items:end start;text-align:left;-webkit-bac
 
 /* the words of the platform, in the same place as the table needs them */
 #hud .top>:not(.way){display:none}
-#hud .way{max-width:min(460px,calc(100vw - 540px));margin:7px auto 0}
+#hud .way{display:none}
 #hud .banner{top:9%;font:700 clamp(28px,4.4vw,52px)/1.05 var(--serif)}
 #hud .banner small{color:#fff;font:600 clamp(15px,2vw,20px)/1.3 var(--font)}
-#hud .say{left:50%;right:auto;translate:-50%;bottom:162px;width:max-content;max-width:min(640px,94%);padding:6px 14px;border-radius:10px;
+#hud .say{left:50%;right:auto;translate:-50%;bottom:170px;width:max-content;max-width:min(640px,94%);padding:6px 14px;border-radius:10px;
  background:var(--glass);font-size:16px;font-weight:600;text-wrap:balance}
 #hud .say:empty{display:none}
 #page:has([data-phase=track])~#hud .say{bottom:74px}
@@ -96,21 +106,21 @@ body[data-screen=home] .screen{place-items:end start;text-align:left;-webkit-bac
 .journal .src a{color:inherit}
 
 @media (max-width:760px){
- #page .scores{top:calc(30px + env(safe-area-inset-top,0px))}
+ #page .board{left:max(8px,env(safe-area-inset-left,0px));right:58px;top:calc(6px + env(safe-area-inset-top,0px));width:auto;padding:6px 8px;gap:6px}#page .board div{height:12px}
+ #page .scores{top:calc(42px + env(safe-area-inset-top,0px))}
  #page .points{min-width:60px;padding:4px 9px 5px;font-size:12px}#page .points b{font-size:19px}
- #page .weather{top:calc(88px + env(safe-area-inset-top,0px));max-width:230px;padding:6px 11px}#page .weather b{font-size:16px}#page .weather span{font-size:13px}
+ #page .weather{top:calc(100px + env(safe-area-inset-top,0px));max-width:230px;padding:6px 11px}#page .weather b{font-size:16px}#page .weather span{font-size:13px}
  #page .book{right:calc(8px + env(safe-area-inset-right,0px));top:calc(60px + env(safe-area-inset-top,0px));font-size:14px;padding:0 12px}
  #page .toast{top:26%}
  #page .play{width:calc((100% - 40px)/3);max-width:124px;height:126px;font-size:13px}#page .sw{height:38px}
  #page .walkbar{margin:0 8px}#page .walkbar button{padding:0 12px;font-size:15px;white-space:nowrap}
- #hud .way{max-width:none;margin:7px 0 0}
  #hud .banner{top:27%}
- #hud .say{bottom:150px;font-size:15px}
+ #hud .say{bottom:160px;font-size:15px}
 }
 @media (max-height:520px){
  #page .play{height:110px;padding:7px 9px}#page .sw{height:26px}
  #page .weather{max-width:236px;padding:6px 11px}#page .weather b{font-size:16px}#page .weather span{font-size:13px}
- #hud .say{bottom:134px}
+ #hud .say{bottom:142px}
  #hud .ask{padding:12px 18px}
  #page .reads .weather{display:none}
  .sheet.home h1{font-size:52px}

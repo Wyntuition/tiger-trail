@@ -15,6 +15,7 @@ import { build, hidden, pose } from '../trail/picture.js';
 import { summary } from '../trail/journal.js';
 
 const SEC = core.FPS, DT = 1 / SEC;
+const BACK = 0.4; // where the camera looks while your tiger walks back: 0 = at its space, 1 = at the tiger
 const FOUND = 1.5; // m: so near you find a sign
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const pressed = (id, key) => core.PRESSED.has(`UI:${id}`) || core.PRESSED.has(`Digit${key}`);
@@ -49,27 +50,48 @@ function settle(st, run, i) {
 }
 // all tigers act at the same time
 function rivals(st, run) {
-  const { g, tigers } = st;
+  const { g, tigers } = st, seek = [], go = [];
   for (const i of [1, 2]) {
     settle(st, run, i);
     const p = g.players[i], { style, lane } = W.CAST[i], c = R.rivalChoice(g, p, style, run.r);
-    if (c.track) { const at = findPlace(p.tile, lane > 0 ? 1 : -1, p.tile + 3); W.signJob(tigers[i], at, R.track(g, p, run.r).points); } else W.walkJob(tigers[i], i, R.play(g, p, c.card, run.r));
+    if (c.track) {
+      const at = findPlace(p.tile, lane > 0 ? 1 : -1, p.tile + 3);
+      W.signJob(tigers[i], at, R.track(g, p, run.r).points);
+      seek.push(p.name);
+    } else {
+      const way = R.play(g, p, c.card, run.r);
+      W.walkJob(tigers[i], i, way);
+      go.push(`${p.name} walks ${way.to - way.from}.`);
+    }
   }
+  if (seek.length) go.push(seek.length > 1 ? `${seek.join(' and ')} look for signs.` : `${seek[0]} looks for a sign.`);
+  st.news = [st.news, ...go].join(' ');
+}
+// What a new player must know now. When they know it, the line only says whose turn it is
+function prompt(st, run) {
+  const { kind } = st.sky, all = [
+    ['card', 'Your turn. Tap a card: you walk to the next space of that colour', 'Your turn. Click a card: you walk to the next space of that colour'],
+    kind === 'travel' ? ['more', `Good weather for walking: each card goes ${R.EXTRA} spaces more`] : ['sniff', 'Good weather for signs: a sign gives 2 points now'],
+  ];
+  const tip = all.find(([id, ...words]) => run.teach(id, ...words));
+  st.tip = tip ? tip[0] : '';
+  if (!tip) run.say('Your turn: play one card');
 }
 function choose(st, hand, run) {
-  const { g, tigers: [me] } = st, [p] = g.players, { kind } = st.sky, i = [0, 1].find((k) => pressed(`c${k}`, k + 1));
+  const { g, tigers: [me] } = st, [p] = g.players, i = [0, 1].find((k) => pressed(`c${k}`, k + 1));
   if (i !== undefined) {
     run.play('card');
-    if (kind === 'travel') run.did('edge');
-    Object.assign(st, { phase: 'resolve', goal: null });
-    W.walkJob(me, 0, R.play(g, p, i, run.r));
+    if (st.tip && st.tip !== 'sniff') run.did(st.tip);
+    const way = R.play(g, p, i, run.r), n = way.to - way.from;
+    Object.assign(st, { phase: 'resolve', goal: null, news: `You walk ${n} space${n > 1 ? 's' : ''}.` });
+    W.walkJob(me, 0, way);
     rivals(st, run);
     return;
   }
   // you can walk at any time in your turn. With no signs left here it is just a walk
   const go = pressed('track', 3) && st.goal, walk = hand.place || Math.hypot(hand.dir, hand.dirY) > 0.12;
-  if (!go && !walk) { run.teach('edge', 'The gold edge shows what this weather helps'); return; }
-  if (go && kind === 'track') run.did('edge');
+  if (!go && !walk) { prompt(st, run); return; }
+  if (go && st.tip === 'sniff') run.did('sniff');
   st.phase = 'track'; me.job = null;
   if (hand.place) st.to = [hand.place[0], hand.place[2]];
   run.play('chuff', 0.12);
@@ -96,7 +118,7 @@ function track(st, hand, run) {
 }
 function find(st, run) {
   const { g, goal: { zone, sign }, tigers: [me] } = st, { points } = R.track(g, g.players[0], run.r);
-  Object.assign(st, { phase: 'resolve', goal: null, auto: false, to: null, steer: false, fact: { zone, sign, points, at: st.t + 1.1 * SEC } });
+  Object.assign(st, { phase: 'resolve', goal: null, auto: false, to: null, steer: false, news: 'You found a sign.', fact: { zone, sign, points, at: st.t + 1.1 * SEC } });
   Object.assign(me, { sniff: true, job: { kind: 'read', t: 0 } });
   run.did('scent'); run.play('found');
   gain(st, run, 0, points);
@@ -163,7 +185,9 @@ function tell(st, run) {
 function look(st, hand) {
   const { g, cam, goal, tigers: [me] } = st, s = SPOTS[g.players[0].tile], at = [me.x, me.y + 0.9, me.z];
   if (st.phase === 'choose') { // the trail in front of you
-    follow(cam, { at: [me.x + Math.cos(s.dir) * 4.5, me.y + 0.9, me.z - Math.sin(s.dir) * 4.5], yaw: s.dir + 0.12, high: 0.24, far: 11.5 }, hand);
+    // and also when it still walks back to it from a sign: you choose with the board in front of you
+    const x = s.x + (me.x - s.x) * BACK, z = s.z + (me.z - s.z) * BACK, off = Math.hypot(me.x - s.x, me.z - s.z);
+    follow(cam, { at: [x + Math.cos(s.dir) * 4.5, me.y + 0.9, z - Math.sin(s.dir) * 4.5], yaw: s.dir + 0.12, high: 0.24 + off * 0.012, far: 11.5 + off * 0.7 }, hand);
   } else if (st.over || st.card || st.fact) { // the face of your tiger, while you read
     follow(cam, { at, yaw: me.heading + (st.over ? 0.12 : 0.75) - Math.PI, high: 0.19, far: 5, turn: 1.6 }, hand);
   } else { // behind you. When you stand, it shows where the scent goes
@@ -176,11 +200,11 @@ export function makeScene() {
   return makeRun({
     id: 'trail', view: '3d', film: false, lives: 1, ready: false, touch: { stick: true, look: true }, land: height,
     title: () => 'Tiger Trail',
-    help: () => 'Play a card to walk to the next space of that colour.\nOr track: leave the trail and find a sign of tiger life.\nRead the weather. It tells you which is better today.',
+    help: () => 'Play a card to walk to the next space of that colour.\nOr leave the trail and find a sign of tiger life.\nRead the weather. It tells you which is better today.',
     aim: () => 'Win: have the most points when the first tiger gets home.',
     how: (w, touch) => [
-      [touch ? 'Tap a colour card' : 'Click a colour card', 'Walk to the next space of that colour'],
-      ['Track', touch ? 'Your thumb walks. A sign: 1 or 2 points' : 'Arrow keys find a sign: 1 or 2 points'],
+      [touch ? 'Each turn, tap a card' : 'Each turn, click a card', 'Walk to the next space of that colour'],
+      ['Or find a sign', `${touch ? 'Your thumb walks' : 'Arrow keys walk'}: 1 or 2 points`],
       ['Stop on a paw', `Answer a question right: ${R.ANSWER} points`],
       ['Get home first', `${R.HOME[0]} points. Second gets ${R.HOME[1]}, third gets ${R.HOME[2]}`],
     ],
@@ -201,7 +225,7 @@ export function makeScene() {
       const g = R.newGame(W.CAST.map((c) => c.name), r), tigers = W.CAST.map((_, i) => W.newTiger(i)), [me] = tigers, { dir } = SPOTS[0];
       const st = {
         g, tigers, wild: W.newWild(), cam: newCamera([me.x + Math.cos(dir) * 4.5, me.y + 0.9, me.z - Math.sin(dir) * 4.5], dir, { high: 0.24, far: 11.5 }),
-        goal: null, steer: false, asked: [], quiz: null, fact: null, seen: -1, water: 0,
+        goal: null, steer: false, news: '', tip: '', asked: [], quiz: null, fact: null, seen: -1, water: 0,
       };
       newRound(st);
       st.water = WATER[st.sky.zone][st.sky.kind];
@@ -224,7 +248,7 @@ export function makeScene() {
       W.roam(st.wild, me, (i) => { note(st, MEET[i], 6); run.play('chuff', 0.25); });
       if (st.fact && !st.card && st.t >= st.fact.at) tell(st, run);
       if (st.phase === 'resolve') {
-        if (p.tile === R.N - 1) run.say('You run for home!');
+        run.say(p.tile === R.N - 1 ? 'You run for home!' : st.news || '');
         st.rest = ready(st) ? st.rest + 1 : 0;
         if (st.rest > 0.2 * SEC) endRound(st, run);
       }
@@ -239,7 +263,6 @@ export function makeScene() {
       W.roam(st.wild, null);
       look(st, hand);
     },
-    race: (st) => [1, 2].map((i) => ({ way: st.tigers[i].way || 0, colour: W.CAST[i].css })),
     moves: (st) => [...[...st.tigers, ...st.wild].map((b) => [b, 'x', 'y', 'z', 'heading']), [st.cam, 'x', 'y', 'z', 'yaw', 'high', 'far'], [st, 'water']],
     summary,
     build,

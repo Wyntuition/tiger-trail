@@ -131,6 +131,8 @@ export function pose(w, st) {
     t.userData.detail(sharp / near);
   });
   const choosing = st.phase === 'choose' && !st.over && !away, strong = tracks ? 0.95 : choosing ? 0.4 : 0;
-  data.sign(st.goal, [me.x, me.y, me.z], time, st.water, away ? 0 : strong);
+  // a sign that stands before the camera must not hide the board while you choose
+  const { goal } = st, close = choosing && goal && Math.hypot(goal.x - camera.position.x, goal.z - camera.position.z) < 9;
+  data.sign(close ? null : goal, [me.x, me.y, me.z], time, st.water, away ? 0 : strong);
   data.marks(choosing ? g.players[0].hand.map((c) => ({ tile: R.target(g, g.players[0], c), colour: c.c })) : [], time);
 }

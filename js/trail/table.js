@@ -1,4 +1,4 @@
-// What lies on top of the picture: the points of the three tigers, the weather, your cards, and words over things in the
+// What lies on top of the picture: the points of the three tigers, the whole board as a strip, the weather, your cards, and words over things in the
 // world. Normal page elements. The rules read the presses ('UI:c0', 'UI:track' ...), and nothing is decided here.
 import * as core from '../platform/core.js';
 import { button, el, set } from '../platform/page.js';
@@ -9,24 +9,41 @@ import { COLOURS } from './stones.js';
 import { CAST } from './walks.js';
 import * as R from './rules.js';
 
-const RULE = { travel: 'Good for walking: cards go 2 spaces more', track: 'Good for tracking: a sign is worth 2 points' };
+const RULE = { travel: 'Good for walking: cards go 2 spaces more', track: 'Good for signs: a sign gives 2 points' };
+const PAW = 'Spaces with a dot ask a question';
+const EDGE = 74, ROOF = 76; // px: half of the longest word, and the lower edge of the first word under the board
 const n = {};
 let drawn = {};
 
 export function mount(root) {
   n.root = root;
-  n.points = CAST.map((c) => { const b = el('b', {}, '0'), d = el('div', { class: 'points' }, c.name, b); d.style.setProperty('--c', c.css); return { b, d }; });
+  n.points = CAST.map((c) => { const b = el('b', {}, '0'), d = el('div', { class: 'points' }, c.name, el('span', {}, b, ' points')); d.style.setProperty('--c', c.css); return { b, d }; });
   n.name = el('b'); n.rule = el('span'); n.next = el('small');
+  // the board: all spaces in a row, and a pawn for each tiger
+  n.cells = R.TILES.map(({ colour, special }) => {
+    const cell = el('i', { class: special || '' });
+    if (colour >= 0) cell.style.setProperty('--c', COLOURS[colour].css);
+    return cell;
+  });
+  n.pawns = CAST.map((c) => { const b = el('b'); b.style.setProperty('--c', c.css); return b; });
+  n.board = el('div', { class: 'board', role: 'img', 'aria-label': `The trail, ${R.N} spaces. ${PAW}` }, el('div', {}, ...n.cells, ...n.pawns), el('span', {}, 'Home'));
   n.weather = button('why', [n.name, n.rule, n.next], { class: 'weather' });
   const book = el('button', { type: 'button', class: 'book' }, 'Journal');
   book.addEventListener('click', () => hooks.open('journal'));
   n.cards = ['c0', 'c1', 'track'].map((id, i) => button(id, [], { class: `play ${id}`, 'data-key': i + 1 }));
+  // look at a card, and the space that it reaches stands out
+  n.cards.slice(0, 2).forEach((c, i) => {
+    for (const [on, off] of [['pointerenter', 'pointerleave'], ['focus', 'blur']]) {
+      c.addEventListener(on, () => n.marks[i].classList.add('look'));
+      c.addEventListener(off, () => n.marks[i].classList.remove('look'));
+    }
+  });
   n.hand = el('div', { class: 'hand' }, ...n.cards);
   n.bar = el('div', { class: 'walkbar' }, button('auto', 'Follow the scent for me', { 'data-key': 1 }), button('back', 'Back to the trail', { 'data-key': 2 }));
   n.note = el('p', { class: 'toast', role: 'status' });
   n.names = CAST.slice(1).map((c) => el('span', { class: 'word' }, c.name));
   n.marks = [0, 1].map(() => el('span', { class: 'word go' }));
-  root.append(el('div', { class: 'words', 'aria-hidden': 'true' }, ...n.names, ...n.marks), el('div', { class: 'scores' }, ...n.points.map((p) => p.d)), n.weather, book, n.note, n.hand, n.bar);
+  root.append(el('div', { class: 'words', 'aria-hidden': 'true' }, ...n.names, ...n.marks), el('div', { class: 'scores' }, ...n.points.map((p) => p.d)), n.board, n.weather, book, n.note, n.hand, n.bar);
 }
 
 // put a word over a place in the world. clear: it never goes behind this box
@@ -36,7 +53,8 @@ function pin(scene, node, at, clear = null) {
   if (!seen) return;
   const f = clear && n.root.getBoundingClientRect(), b = clear && clear.getBoundingClientRect(), right = clear ? (b.right - f.left + 60) / f.width : 0;
   const under = clear && y * f.height < b.bottom - f.top + 40 && x < right;
-  node.style.left = `${Math.min(97, (under ? right : x) * 100)}%`; node.style.top = `${y * 100}%`;
+  const edge = f ? EDGE / f.width : 0, high = f ? ROOF / f.height : 0; // never cut off at the side, and never over the board
+  node.style.left = `${Math.max(edge, Math.min(1 - edge, under ? right : x)) * 100}%`; node.style.top = `${Math.max(high, y) * 100}%`;
 }
 
 // two words that would cover each other: the one that is further away goes up
@@ -46,24 +64,29 @@ function apart([a, b]) {
   const { width, height } = n.root.getBoundingClientRect(), left = (m) => parseFloat(m.style.left) / 100 * width, top = (m) => parseFloat(m.style.top) / 100 * height;
   const [low, high] = top(a) > top(b) ? [a, b] : [b, a], space = low.offsetHeight + 7;
   if (Math.abs(left(a) - left(b)) > (n.wide[0] + n.wide[1]) / 2 + 6 || top(low) - top(high) > space) return;
-  high.style.top = `${((top(low) - space) / height) * 100}%`;
+  const up = Math.max(ROOF, top(low) - space);
+  high.style.top = `${(up / height) * 100}%`;
+  if (top(low) < up + space) low.style.top = `${((up + space) / height) * 100}%`;
 }
 
 function deal(st) {
   const [p] = st.g.players, kind = R.weather(st.g, R.zoneOf(p));
+  for (const c of n.cells) c.classList.remove('to');
   p.hand.forEach((c, i) => {
     const to = R.target(st.g, p, c), { special } = R.TILES[to], steps = to - p.tile, { name, css } = COLOURS[c.c], card = n.cards[i];
-    const far = special === 'end' ? 'Home!' : `${steps} space${steps > 1 ? 's' : ''}${special === 'tiger' ? ', question' : ''}`;
+    const count = kind === 'travel' ? `${steps - R.EXTRA} + ${R.EXTRA} spaces` : `${steps} space${steps > 1 ? 's' : ''}`;
+    const far = special === 'end' ? 'Home!' : `${count}${special === 'tiger' ? ', a question' : ''}`;
+    n.cells[to].classList.add('to');
     card.style.setProperty('--c', css);
-    card.replaceChildren(el('span', { class: c.dbl ? 'sw two' : 'sw' }), el('strong', {}, c.dbl ? `Double ${name.toLowerCase()}` : name), el('small', {}, far));
+    card.replaceChildren(el('span', { class: c.dbl ? 'sw two' : 'sw' }), el('strong', {}, c.dbl ? `Second ${name.toLowerCase()}` : name), el('small', {}, far));
     card.classList.toggle('good', kind === 'travel');
-    n.marks[i].textContent = special === 'tiger' ? `${steps}, question` : special === 'end' ? 'Home' : steps;
+    n.marks[i].textContent = special === 'end' ? 'Home' : `${name} card${special === 'tiger' ? ': question' : ''}`;
     n.marks[i].style.setProperty('--c', css);
   });
   n.wide = null;
   const left = R.signsLeft(p), can = R.canTrack(st.g, p), track = n.cards[2], two = kind === 'track';
   track.replaceChildren(
-    el('span', { class: 'sw' }, ...[0, 1, 2].map((i) => el('i', { class: i < left ? '' : 'no' }))), el('strong', {}, 'Track'),
+    el('span', { class: 'sw' }, `${left} left here`), el('strong', {}, 'Find a sign'),
     el('small', {}, can ? `+${two ? '2 points' : '1 point'}, 2 new cards` : 'All signs found here'));
   track.disabled = !can;
   track.classList.toggle('good', can && two);
@@ -93,6 +116,7 @@ export function show(scene, hidden) {
   });
   const { note } = st;
   set(n.note, 'textContent', note && st.t < note.off && !st.over ? note.text : '');
+  st.tigers.forEach((t, i) => { const left = `${Math.round((((t.way || 0) * (R.N - 1) + 0.5) / R.N) * 1000) / 10}%`; if (n.pawns[i].style.left !== left) n.pawns[i].style.left = left; });
   [a, b].forEach((t, i) => pin(scene, n.names[i], hidden[i + 1] ? null : [t.x, t.y + 1.75, t.z]));
   st.g.players[0].hand.forEach((c, i) => {
     const s = choose ? SPOTS[R.target(st.g, st.g.players[0], c)] : null;
