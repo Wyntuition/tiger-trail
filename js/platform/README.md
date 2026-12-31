@@ -14,8 +14,9 @@ The first lines of each file say how to use it, with an example. This page says 
 |---|---|
 | `run.js` | `makeRun({...})` makes a scene with points that have a name, a multiplier, lives, safe time after a hit, prompts, cards with choices or questions, rivals, levels, stars, badges, a result, and "Go on from here" after a loss. It also gives `draw()` the places between two steps. |
 | `hand.js` | One finger, a mouse or keys, all the same for the rules: steer, tap, hold, let go, swipe, flick, aim. Also one or two sticks: with a mouse the hero goes to where it points. In a 3D world: look round, come nearer, and the place on the ground that the player taps. |
+| `slide.js` | The left thumb of a game that runs left and right. It comes down anywhere on its side: hold = run, a small slide = turn round, let go = stop. A tap anywhere on the screen jumps. |
 | `levels.js` | What the player won in each level, and how hard the player wants it: Easy, Normal, Hard. |
-| `hud.js` | The words on the screen: score, hearts, the way to the end with the rivals on it, named points, a prompt, a card, the result. |
+| `hud.js` | The words on the screen: score, hearts, the way to the end with the rivals on it, one short line for named points (one at a time), a prompt, a card, the result. |
 | `fx.js` | Sparks, shake, flash and buzz, in 2D, 3D and page scenes. |
 | `beat.js` | Rules on the beat of the music, for a rhythm game or a world that moves with the song. |
 | `turns.js` | Whose turn it is, and computer players that think for a moment. |
@@ -27,9 +28,10 @@ The first lines of each file say how to use it, with an example. This page says 
 | File | What it gives |
 |---|---|
 | `map.js` | A map of tiles made from text. A letter is a wall, a thin floor, a spring, a loose floor, something that hurts, or a thing of the game. |
-| `body.js` | A body that runs, jumps, climbs and falls on a map. A jump that is a little late or early still counts. |
+| `body.js` | A body that runs, jumps, climbs and falls on a map. It can also walk up a wall like a crab. A jump that is a little late or early still counts. |
+| `swing.js` | Lamps, ropes and vines: the body holds on to one, swings, and a press lets it fly on. |
 | `camera.js` | A camera that looks ahead and does not go up and down with each jump. |
-| `way.js` | Finds the way through a level with the game's own rules: it can be won, nobody gets stuck, everything can be reached. It also plays the level for the bots. |
+| `way.js` | Finds the way through a level with the game's own rules, also up walls and from rope to rope: it can be won, nobody gets stuck, everything can be reached. It also plays the level for the bots. |
 
 **A game where somebody walks in a 3D world**
 
@@ -58,7 +60,7 @@ The first lines of each file say how to use it, with an example. This page says 
 | `shell.js`, `page.css` | `boot(manifest)`: home, how to play, pause, settings, a choice of levels. |
 | `guide/` | The page of the player guide. |
 | `test.js` | `window.game` for the bots, only with `?test=1`. Time moves only when a test steps it. |
-| `players.js` | Test players: careful, average, beginner, masher (does not look), idle. |
+| `players.js` | Test players: careful, average, beginner, masher (does not look), holder (only holds one key), idle. It also says where average players get hurt. |
 | `tune.js` | Sliders for a scene's `feel` numbers, only with `?tune=1`. |
 
 ## A scene
@@ -71,7 +73,9 @@ import { makeRun } from '../platform/run.js';
 export const makeScene = () => makeRun({
   id: 'play', music: 'theme', lives: 3,
   title: (w) => 'Play',
-  help: (w, touch) => (touch ? 'Drag to move.' : 'Arrow keys move.'),
+  help: (w, touch) => (touch ? 'Drag to move.' : 'Arrow keys move.'), // one line for screen readers and old games
+  aim: () => 'Reach the end.',                                      // the card before a run: what to do ...
+  how: (w, touch) => [[touch ? 'Drag' : 'Arrow keys', 'Move']],     // ... and two to four controls
   levels: [{ id: 'one', name: 'First hills', seed: 4, speed: 5 }],
   goals: [{ name: 'Reach the end', is: (st) => st.over === 'won' }],
   feel: { reach: 40 },                                              // sliders with ?tune=1
@@ -142,6 +146,21 @@ danger: (st) => (x, y, k) => false,                                             
 
 With `course` the tests know the level. `way.*` proves that it can be won, and `node scripts/levels.mjs` prints it with the
 way of a good player on it: use that while you draw a level. With `danger` the bot also keeps away from foes.
+
+- `touch: { run: true }`: the left thumb comes down anywhere on its side. Hold = run, the way the hero looks. A slide of 10 px turns
+  round at once, also a slow one. A flick up jumps, and a pull down falls through a thin floor. A tap anywhere on the screen
+  jumps (`hand.hit`), and there is no button to find: a sign shows where the other thumb can tap, until it did it two times.
+  Say in `rules()` where the hero looks: `hand.face = st.cat.face`. On a computer it is the same as one stick: keys, or the mouse.
+- `touch: { ride: true }`: for a hero that goes forward by itself, such as a skier, a surfer or a car that jumps. The first finger
+  comes down anywhere, and how far it slides to a side is `hand.dir`, -1..1. A quick slide is a stroke for a trick in the air:
+  `hand.stroke` is `[x, y]` in the step when it begins, each -1, 0 or 1, so there are eight ways. `hand.kept` is true until the finger
+  comes back or lets go: end the trick then, at the next moment when the hero is upright. A short tap and a flick up are `hand.hit`.
+  On a computer the arrow keys steer, and in the air they do the tricks (two together for the ways between). A mouse: how far it is
+  beside the hero is `hand.dir`, a drag is a stroke, a click is `hand.hit`. Say in `draw()` where the hero is: `hand.hero = [x, y]`.
+- `feel: { crawl: 4 }`: a push against a wall walks up it, 4 px in a step. All walls of the map can be climbed.
+- Ropes: the first lines of `swing.js` show the few lines for `rules()`. Tell the tests with `swings` in `course()`.
+- `run.hurt(why)` with a short `why`: the report of `players.*` counts the places where average players get hurt. Look there
+  first when a level is not fair.
 
 ## A world to walk in
 
@@ -228,13 +247,21 @@ the music starts on beat 0, waits with the game, and jumps back in line when a s
 
 ## Screens
 
-`shell.js` makes these for every game. The words come from `title`, `tagline` and each scene's `title()` and `help()`.
+`shell.js` makes these for every game. The words come from `title`, `tagline` and each scene's `title()`, `aim()` and `how()`.
 
-- **Home:** the name, one line, how to play, Play (or Continue), the levels, how hard, Best runs, and a button for each scene.
-- **How to play:** before a scene, when the game has several. It is also where the player chooses a level.
+- **Home:** the name, one line, Play (or Continue), the levels, how hard, Best runs, and a button for each scene.
+  With `poster: true` in `js/game.js` the picture of the game stays clear: the words are over and under it, or on the left side
+  of a wide window. A 3D picture then moves to the right by itself. A 2D scene draws its hero on the right.
+- **How to play:** a card before each run that starts from the home screen, from a link, or with the next kind of game. The game
+  waits behind it until the player presses Start. It shows `aim()` and the controls of `how()`, for a finger or for keys and mouse.
+  It does not come after "Continue", "Again" or the next level of the same scene. With several scenes it is also where the player
+  chooses a level. A scene with no `how()` shows `help()`.
 - **Pause:** the round button at the top right, Escape, when the player leaves the tab, or (on a computer) a click outside
   the game. The game waits.
 - **Result:** what the player got, the stars, new badges, and what comes next. A tap just after the end cannot skip it.
+- **A choice of the game's own:** `options: [{ id: 'camera', label: 'Camera', set(id) {}, picks: [{ id: 'near', label: 'Near', help: '...' },
+  { id: 'far', label: 'Far' }] }]` in `js/game.js`: a row of buttons on the home and the pause screen. `set` gets the choice at the
+  start and each time it changes, and the choice is kept. It is also the way to let the owner compare two ways to play on one link.
 - **The game's own:** `pages: [{ id: 'journal', label: 'Journal', build(root) {}, fill(root) {} }]` in `js/game.js`: an album, a
   map, a shop. Each has a button on the home and the pause screen, and `hooks.open('journal')` (`hud.js`) opens it in a run.
 
@@ -247,7 +274,8 @@ are too near to the keys that steer. On the pause screen they all work.
 Inside another page, such as claude.ai, a game gets the keys only after a click in it. So never call `preventDefault()` on
 the press of a mouse: call `core.noDefault(e)`, which leaves the mouse alone (`computer.inside` checks it).
 
-Addresses: `?mode=<scene>` and `&level=2` go straight in. `?test=1` is for tests; add `&home=1` to see home.
+Addresses: `?mode=<scene>` and `&level=2` go to the card of that scene. `?test=1` is for tests and goes straight in; add `&home=1` to see
+home, `&how=1` to see the card.
 `?tune=1` shows the sliders.
 
 ## Screen shape
@@ -272,6 +300,91 @@ pile up, pinball, crowds (025), trees, grass, weather and animals for a 3D game 
 ## Changes
 
 What a game must know when it gets a newer copy. Newest first.
+
+### 0.11.0
+
+An owner said: "all the games need a pop up with the core instructions before gameplay starts. Now it is starting as I am trying to
+read how to play". So the card "How to play" now comes before each run that starts from the home screen or from a link, in every game,
+and the game waits for Start. Before, a game with one scene never had it, and a game with several showed it once.
+
+- **Give each scene `aim()` and `how()`** (see "A scene"): one short sentence, and two to four controls of a few words.
+  `screens.intro` fails without them. An old game with only `help()` still runs and shows that text.
+- The home screen no longer says how to play: the card does.
+- A link with `?mode=` opens the card, not the run.
+
+### 0.10.0
+
+Less on the screen while you play. An owner asked for "better gameplay and less distraction on the screen while playing". A game that
+works on 0.9.0 still works, but look at it once: its words have another place now.
+
+Where things run at the player (a scene with `hand`, and not `ready: false`):
+
+- **One line at a time, under the score.** Why a heart is gone (white on red) goes before a `big` gain (gold), and that goes before
+  a small one. A small thing that the player saw less than 5 s ago only changes the score. So give `big` only to what the player is
+  proud of.
+- `at` does nothing there: words in the middle of the picture hide what comes. Take it out.
+- **A prompt is there too,** on a dark ground, because a thumb hides the bottom of a phone. Take your own style for `#hud .say` out.
+  It waits while the player reads a new line, and it comes three times at most, also when the player never does what it says.
+- `run.teach()` is true when its prompt is shown. So a rule can wait with the next one: `run.teach(...) || run.teach(...)`.
+
+A game where nothing runs (a board, a quiz: `ready: false`, or no `hand`) keeps each line at its place.
+
+In every game:
+
+- While the run goes on, `run.burst()` has 16 sparks at most and `run.shake()` is smaller. At the end they are as you say.
+  `burst` takes `life`: 2 = the sparks stay two times as long.
+- 3D: smaller sparks that are sooner gone, and the speed blur leaves the middle of the picture clear.
+- New check `words.*`: it fails when words are on the screen for more than half of a run, or in the middle of the picture for more than a
+  tenth of it. The bot plays as somebody who knows all the moves, so prompts do not count. Another limit: `words: { words: 0.6 }` in the
+  bot, with a line that says why.
+- `players.*` plays on an upright phone now. A beginner misses by a part of the screen, and on the large page of before that was two
+  times as far as on a phone. So average players and beginners of a game with a thumb that steers win more often in the report.
+
+### 0.9.0
+
+Nothing to do for a game that works on 0.8.0, but two checks look closer now:
+
+- `inside.*` fails when the hero is out of the picture for longer than 0.5 s. It needs `hand.hero`: say in `draw()`, or in `pose()` with
+  `world.spot([x, y, z])`, where the hero is.
+- `touch.*` puts a finger on the glass before the run begins. It must count when the run begins.
+
+What is new, from Powder Patrol and Claw Fu:
+
+- `touch: { ride: true }` (`stroke.js`): one thumb steers a hero that goes forward by itself, and a flick is a trick in one of eight
+  ways. `hand.stroke`, `hand.kept`.
+- `slide.js`: a quick short slide turns the hero also when the thumb then rests. Before, two of three of these got no answer. A slow
+  pull down counts too, and the way back up after a pull is no jump. Before, it was one nearly every time.
+- `hand.js`: a finger that waits on the glass for the start, or stays from the run before, counts from the first step.
+- `camera.js` begins each new run at the hero. Before, it flew there from the end of the last run for more than half a second.
+- `game.glance(n)` moves the camera and the meshes but draws nothing, so a test can look at each moment of a whole run.
+- `world.spot()` is right in the same picture. No need for `camera.updateMatrixWorld()` before it.
+
+### 0.8.0
+
+Nothing to do for a game that works on 0.7.0. In a game with `touch: { run: true }` the round jump button is gone: a tap anywhere on
+the screen jumps, also a short one on the left side. Look at your prompts: "Tap anywhere to jump", and no ▲. An owner said about
+the button: "tapping the screen to make it jump would be fine and easier than hitting that button".
+
+The planner (`way.js`) now also goes up a shaft from wall to wall, and it jumps at a wall that begins over its head. So a level of a
+hero with `crawl` can have steam or spikes on one wall, and then on the other.
+
+### 0.7.0
+
+Nothing to do for a game that works on 0.6.0, but look at two things:
+
+- **A game that runs left and right:** use `touch: { run: true }` in place of `touch: { stick: true }`. Players found a stick that
+  nobody sees hard, and two arrows too.
+- `players.*` fails when a player who only holds one key wins more than 15% of the runs.
+
+What is new, all from Crabandon Ship:
+
+- `slide.js`: `touch: { run: true }`. `touch.*` slides a finger to and fro, `mouse.*` knows it too.
+- `options` in `js/game.js`: a choice of the game's own on the home and the pause screen, such as two ways to steer.
+- `camera.js` stays calm when the hero goes a short way back.
+- Platformers: `feel.crawl` (walk up walls), `swing.js` and `course.swings` (lamps, ropes, vines). The bots use both.
+- `players.*` says where average players get hurt, and by what.
+- `poster: true` in `js/game.js`: a first screen that shows the game.
+- `node scripts/play-files.mjs --copy <new folder>` makes the copy of a game for a private play link.
 
 ### 0.6.0
 
@@ -308,7 +421,7 @@ What is new:
 
 - Platformers: `map.js`, `body.js`, `camera.js`, `way.js`, the check `way.*` and `node scripts/levels.mjs`.
 - One mouse plays a scene with a stick: the hero goes to where it points, and a click is the other thumb. Say in `draw()`
-  where the hero is: `hand.hero = [x, y]`. The check `mouse.*` asks for it. A mouse also steers when no button is down, and
+  where the hero is: `hand.hero = [x, y]`. The checks `mouse.*`, `card.*` and `inside.*` ask for it. A mouse also steers when no button is down, and
   steers on at the edge of the window. A stick comes along with a thumb that goes far.
 - `hand.up` (let go), `hand.mouse` with a fourth text in `run.teach()`, `run.ease()`, `run.hurt(why, { cost: 0 })`.
 - 3D: everything is prepared before the run, `fuse()`, `world.dome`, at most 2.2 million pixels at the start.

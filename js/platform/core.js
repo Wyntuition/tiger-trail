@@ -335,7 +335,8 @@ function frame(now) {
 }
 // one frame, by the scene's view
 function drawOverlays(st) { for (const f of overlays) { ctx.setTransform(SC, 0, 0, SC, 0, 0); f(st.draw); } }
-export function render() {
+export function render(seconds = 0) {
+  if (seconds) dt = seconds; // a test says how long ago the last picture was
   hots = [];
   stale = false;
   viewOf(scene).draw(scene, STYLES[style]);
