@@ -17,7 +17,7 @@ import { THREE, SHADE } from '../platform/3d/view3d.js';
 import { GLASS, glass } from './look.js';
 
 const MOVED = 1, TURNED = Math.cos(0.09); // m and rad: then it chooses again
-const CLEAR = 3.4 + 2 * MOVED, MOST = 24; // m round the line from the camera to the player, and how many things of one kind can be glass
+const CLEAR = 3.4 + 2 * MOVED; // m round the line from the camera to the player
 const AHEAD = 0.13; // it looks so far past the edge of the picture (a part of the distance), so that nothing comes too late
 
 export function makeField({ scene }, reach) {
@@ -65,7 +65,7 @@ export function makeField({ scene }, reach) {
       if (s < 0) return;
       k.steps[s].parts.forEach(({ solid, clear, size }, j) => {
         const count = n[s][j];
-        if (clear && count[1] < MOST && inWay(size, k.at[i], eye, to)) { for (const g of clear) put(g, count[1], k, i); count[1]++; } else put(solid, count[0]++, k, i);
+        if (clear && inWay(size, k.at[i], eye, to)) { for (const g of clear) put(g, count[1], k, i); count[1]++; } else put(solid, count[0]++, k, i);
       });
     });
     k.steps.forEach(({ parts }, s) => parts.forEach(({ solid, clear }, j) => {
@@ -84,8 +84,8 @@ export function makeField({ scene }, reach) {
       const tint = list.map((p, i) => new THREE.Color(tints[i % tints.length]).offsetHSL(0, 0, (p[3] - 0.5) * vary)), last = mats.length - 1;
       // only a near model can stand in the way
       const part = (geo, j, s) => {
-        const colours = j === last ? tint : null, most = Math.min(MOST, list.length);
-        return { solid: many(geo, mats[j], list.length, colours), clear: s < 2 && clears[j].map((mat, i) => many(geo, mat, most, colours, GLASS + i * 0.5)), size: extent(geo) };
+        const colours = j === last ? tint : null;
+        return { solid: many(geo, mats[j], list.length, colours), clear: s < 2 && clears[j].map((mat, i) => many(geo, mat, list.length, colours, GLASS + i * 0.5)), size: extent(geo) };
       };
       const clears = mats.map((mat) => { if (!glasses.has(mat)) glasses.set(mat, glass(mat)); return glasses.get(mat); });
       const kind = {
